@@ -2,6 +2,11 @@
 History
 =======
 
+2.7.5 (2026-11-29)
+-------------------
+
+* SurveyLite: new setting `SURVEYLITE_PARTICIPANT_LABEL` (optional, off by default). The app gives this label to each new participant in SurveyLite, for example `mtas-course-name`. All users get the same label, so it does not point to a user. 
+
 2.7.4 (2026-11-27)
 -------------------
 

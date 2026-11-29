@@ -314,7 +314,9 @@ def surveylite_participant(
 
     entry = SurveyliteService(user_id=user_id, created=False)
     try:
-        participant = surveylite_api.create_participant()
+        participant = surveylite_api.create_participant(
+            label=get_settings().surveylite_participant_label
+        )
     except surveylite_api.SurveyliteError as error:
         logger.error("surveylite participant of user %s: %s", user_id, error)
         return _save(db, entry, "surveylite")

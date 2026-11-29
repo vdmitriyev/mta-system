@@ -173,6 +173,22 @@ def test_wrong_values_name_the_variable(key, value):
         Settings.from_env({**BASE_ENV, key: value})
 
 
+@pytest.mark.parametrize(
+    "value,expected",
+    [(None, None), ("", None), ("  ", None), (" mtas-course ", "mtas-course")],
+)
+def test_surveylite_participant_label(value, expected):
+    env = dict(BASE_ENV)
+    if value is not None:
+        env["SURVEYLITE_PARTICIPANT_LABEL"] = value
+    assert Settings.from_env(env).surveylite_participant_label == expected
+
+
+def test_surveylite_participant_label_is_not_too_long():
+    with pytest.raises(ConfigError, match="SURVEYLITE_PARTICIPANT_LABEL"):
+        Settings.from_env({**BASE_ENV, "SURVEYLITE_PARTICIPANT_LABEL": "x" * 201})
+
+
 def test_empty_values_use_the_default():
     settings = Settings.from_env({**BASE_ENV, "MAIL_PORT": "", "SERVER_FQDN": " "})
     assert settings.mail_port == 587

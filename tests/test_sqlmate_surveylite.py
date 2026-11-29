@@ -27,6 +27,7 @@ class FakeSurveyLite:
     def __init__(self):
         self.surveys = [SURVEY, OTHER]
         self.participants = 0
+        self.labels = []  # label of each new participant
         self.links = {}  # (participant, survey) -> status
         self.keys = {}  # participant -> number of the login key
         # False: SurveyLite before 0.21.0, without login links
@@ -41,10 +42,10 @@ class FakeSurveyLite:
         self._check()
         return list(self.surveys)
 
-    def create_participant(self, *args, **kwargs):
+    def create_participant(self, label=None):
         self._check()
-        # the app sends nothing about the user
-        assert not args and not kwargs
+        # the app sends nothing about the user, only the label of the course
+        self.labels.append(label)
         self.participants += 1
         number = self.participants
         self.keys[f"p{number}"] = 1
@@ -192,6 +193,16 @@ def test_participant_is_anonymous_and_gets_the_needed_surveys(db, student, surve
     assert row.survey_url == f"{BASE}/s/p1-7"
     assert row.survey_auth_url == f"{BASE}/s/p1-7?auth=key-p1-1"
     assert entry.surveylite_login_url == f"{BASE}/me?auth=key-p1-1"
+    # no label by default
+    assert surveylite.labels == [None]
+
+
+def test_participant_gets_the_label_of_the_settings(
+    use_settings, db, student, surveylite
+):
+    use_settings(SURVEYLITE_PARTICIPANT_LABEL="mtas-course-name")
+    assert provisioning.surveylite_participant(db, student.itid, force_create=True)
+    assert surveylite.labels == ["mtas-course-name"]
 
 
 def test_registration_creates_both_accounts(db, sqlmate, surveylite, no_email):
@@ -536,6 +547,36 @@ def test_clients_send_the_key(use_settings, monkeypatch):
     assert seen == [
         ("GET", "http://surveylite:5001/api/v1/surveys", {"X-API-Key": "sl-key"})
     ]
+
+
+@pytest.mark.parametrize(
+    "label,body", [(None, None), ("mtas-course-name", {"label": "mtas-course-name"})]
+)
+def test_surveylite_client_sends_the_label(use_settings, monkeypatch, label, body):
+    use_settings(SURVEYLITE_API_KEY="sl-key")
+    seen = []
+
+    class Answer:
+        status_code = 200
+
+        def json(self):
+            return {
+                "id": "p1",
+                "login": "bison.nice1",
+                "pin": 555551,
+                "dashboard_url": f"{BASE}/me",
+            }
+
+    def fake_request(method, url, headers, timeout, **kwargs):
+        seen.append((method, url, kwargs.get("json")))
+        return Answer()
+
+    monkeypatch.setattr(surveylite_api.requests, "request", fake_request)
+    participant = surveylite_api.create_participant(label)
+    assert seen[0][0] == "POST"
+    assert seen[0][1].endswith("/participants")
+    assert seen[0][2] == body
+    assert (participant.id, participant.pin) == ("p1", "555551")
 
 
 def test_sqlmate_client_sends_both_emails(use_settings, monkeypatch):

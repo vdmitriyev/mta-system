@@ -1,7 +1,8 @@
 """Client of the surveylite API: anonymous participants, surveys and personal links.
 
-surveylite never learns who a participant is: the app creates the participant
-without a label and keeps the link to the user in its own table (SurveyliteService).
+surveylite never learns who a participant is: the app keeps the link to the user
+in its own table (SurveyliteService). The participant gets no label, or the label
+in SURVEYLITE_PARTICIPANT_LABEL, which is the same for all users of the course.
 The API key is SURVEYLITE_API_KEY (one of SURVEYLITE_API_KEYS in surveylite).
 """
 
@@ -99,10 +100,14 @@ def list_surveys() -> list[Survey]:
     ]
 
 
-def create_participant() -> Participant:
-    """Creates an anonymous participant: no label, nothing that points to the user"""
+def create_participant(label: str | None = None) -> Participant:
+    """Creates an anonymous participant: nothing that points to the user.
 
-    data = _request("POST", "/participants").json()
+    label: the same for all users (e.g. the course), None: no label
+    """
+
+    body = {"json": {"label": label}} if label else {}
+    data = _request("POST", "/participants", **body).json()
     return Participant(
         id=data["id"],
         login=data["login"],

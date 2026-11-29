@@ -231,6 +231,8 @@ class Settings(BaseSettings):
     surveylite_api_key: SecretStr | None = None
     # public address for the users (empty: https://<SERVER_FQDN>/surveylite/)
     surveylite_url: str | None = None
+    # label of the new participants in SurveyLite, the same for all users (empty: no label)
+    surveylite_participant_label: Annotated[str | None, Field(max_length=200)] = None
     service_api_timeout_sec: PositiveInt = 10
 
     @field_validator("target_server", mode="before")
@@ -272,6 +274,11 @@ class Settings(BaseSettings):
                 str(item).strip(" \t'\"") for item in value if str(item).strip(" \t'\"")
             ]
         return value
+
+    @field_validator("surveylite_participant_label", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value):
+        return (value.strip() or None) if isinstance(value, str) else value
 
     @field_validator("system_admins")
     @classmethod
