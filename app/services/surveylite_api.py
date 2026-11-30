@@ -52,7 +52,9 @@ class SurveyLink:
     auth_url: str | None = None
 
 
-def _request(method: str, path: str, **kwargs) -> requests.Response:
+def _request(
+    method: str, path: str, timeout: float | None = None, **kwargs
+) -> requests.Response:
     settings = get_settings()
     if settings.surveylite_api_key is None:
         raise SurveyliteError("SURVEYLITE_API_KEY is not set")
@@ -63,7 +65,7 @@ def _request(method: str, path: str, **kwargs) -> requests.Response:
             method,
             url,
             headers=headers,
-            timeout=settings.service_api_timeout_sec,
+            timeout=timeout or settings.service_api_timeout_sec,
             **kwargs,
         )
     except requests.RequestException as error:
@@ -137,10 +139,10 @@ def assign(survey_id: int, participant_ids: list[str]) -> list[SurveyLink]:
     return [_link(item) for item in response.json()]
 
 
-def participant_links(participant_id: str) -> list[SurveyLink]:
+def participant_links(
+    participant_id: str, timeout: float | None = None
+) -> list[SurveyLink]:
     """The surveys of a participant with their status"""
 
-    return [
-        _link(item)
-        for item in _request("GET", f"/participants/{participant_id}/links").json()
-    ]
+    response = _request("GET", f"/participants/{participant_id}/links", timeout)
+    return [_link(item) for item in response.json()]

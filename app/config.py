@@ -233,6 +233,8 @@ class Settings(BaseSettings):
     surveylite_url: str | None = None
     # label of the new participants in SurveyLite, the same for all users (empty: no label)
     surveylite_participant_label: Annotated[str | None, Field(max_length=200)] = None
+    # pages read the survey status of a user at most once in this time (0: each time)
+    surveylite_refresh_sec: NonNegativeInt = 60
     service_api_timeout_sec: PositiveInt = 10
 
     @field_validator("target_server", mode="before")

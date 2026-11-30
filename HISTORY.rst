@@ -2,6 +2,14 @@
 History
 =======
 
+2.7.8 (2026-11-30)
+-------------------
+
+* Pages **Services** and **Submissions** load faster: they read the survey status of a user from SurveyLite at most once a minute (new setting `SURVEYLITE_REFRESH_SEC`, default `60`) and wait at most 3 seconds for SurveyLite. Between two reads, the pages show the status saved in the app. If SurveyLite does not answer, the pages are slow at most once in this time.
+* A service or an exercise that waits for a survey has the new button **I completed the survey – check again**. It reads the status from SurveyLite at once.
+* An upload that waits for a survey reads the status again before it is refused, so an upload right after the survey works.
+* Database: new column `surveylite_service.status_read_at` (migration `e8b4c2f7a1d6`).
+
 2.7.7 (2026-11-30)
 -------------------
 

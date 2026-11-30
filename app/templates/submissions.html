@@ -66,6 +66,11 @@
       <div class="alert warning" role="status">
         {% if blocked.url %}
         <p>Complete the survey <a href="{{ blocked.url }}" target="_blank" rel="noopener"><strong>{{ blocked.title }}</strong> {{ ui.icon("external") }}</a> first{% if blocked.status in survey_status_text %} (now: {{ survey_status_text[blocked.status] }}){% endif %}. Then you can upload files for this exercise.</p>
+        <form method="post" action="/surveys/check" class="inline-form">
+          {{ ui.csrf(csrf_token) }}
+          <input type="hidden" name="next" value="/submissions">
+          <button type="submit" class="btn sm">{{ ui.icon("refresh") }} I completed the survey – check again</button>
+        </form>
         {% else %}
         <p>You can upload files for this exercise after the survey <strong>{{ blocked.title }}</strong>. The survey is not set up for you yet: ask your instructor.</p>
         {% endif %}

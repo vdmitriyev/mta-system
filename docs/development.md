@@ -104,6 +104,7 @@ All steps: [deployment.md](deployment.md#sqlmate-optional).
 * **New login link** on the admin page makes a new link. The old links stop working.
 * Settings of the app: `SURVEYLITE_API_URL`, `SURVEYLITE_API_KEY` (one of `SURVEYLITE_API_KEYS` in `envs/surveylite-service.env`) and `SURVEYLITE_URL`. The app builds all links from `SURVEYLITE_URL`. From the links of SurveyLite, it keeps only the part after `/surveylite/`. A server name in front of it is dropped.
 * `SURVEYLITE_PARTICIPANT_LABEL` (optional, off by default): the label of each new participant in SurveyLite, for example `mtas-course-name`. All users get the same label, so it does not point to a user. Participants that exist already keep their label.
+* `SURVEYLITE_REFRESH_SEC` (default `60`): the pages **Services** and **Submissions** read the survey status of a user at most once in this time, and wait at most 3 seconds for SurveyLite. Between two reads they show the status saved in the app. The button **I completed the survey – check again** reads it at once. `0`: read on each page load.
 
 To use it with `task dev:up`:
 

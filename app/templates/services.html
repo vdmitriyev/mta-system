@@ -29,6 +29,11 @@
     <div class="alert warning" role="status">
       {% if card.blocked.url %}
       <p>Complete the survey <a href="{{ card.blocked.url }}" target="_blank" rel="noopener"><strong>{{ card.blocked.title }}</strong> {{ ui.icon("external") }}</a> first{% if card.blocked.status_text %} (now: {{ card.blocked.status_text }}){% endif %}. Then this page shows your login for {{ card.title }}.</p>
+      <form method="post" action="/surveys/check" class="inline-form">
+        {{ ui.csrf(csrf_token) }}
+        <input type="hidden" name="next" value="/services#service-{{ card.name }}">
+        <button type="submit" class="btn sm">{{ ui.icon("refresh") }} I completed the survey – check again</button>
+      </form>
       {% else %}
       <p>{{ card.title }} opens after the survey <strong>{{ card.blocked.title }}</strong>. The survey is not set up for you yet: ask your instructor.</p>
       {% endif %}

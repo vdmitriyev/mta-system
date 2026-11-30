@@ -125,6 +125,11 @@ def upload(
         exercise.itid
     )
     if missing is not None:
+        # the stored status can be old: the user may have completed the survey just now
+        missing = surveys.blocked_submissions(
+            page.db, user.itid, [exercise.itid], force=True
+        ).get(exercise.itid)
+    if missing is not None:
         flash(
             page.request,
             f"Complete the survey “{missing.title}” first. Then you can upload files.",

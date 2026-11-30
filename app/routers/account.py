@@ -15,7 +15,7 @@ from app.exercises import (
     get_user_reviews,
 )
 from app.importers import DATASETS, import_dataset_task, import_kind
-from app.models import CONTAINER_SERVICES, BackgroundTask, Users
+from app.models import CONTAINER_SERVICES, SERVICE_MODELS, BackgroundTask, Users
 from app.security import csrf_protect
 from app.services import docker_ctl
 from app.tasks import ACTIVE, active_task, enqueue
@@ -70,7 +70,7 @@ def service_cards(page: Page, user: Users) -> list:
     pg = services.get("postgresql")
     # status of the surveys from surveylite: some services wait for a survey
     assignments = (
-        surveys.refresh_user(page.db, user.itid)
+        surveys.refresh_user(page.db, user.itid, force=False)
         if "surveylite" in services
         else surveys.assignments_of(page.db, user.itid)
     )
@@ -331,6 +331,28 @@ def services_page(page: Page = Depends(), user: Users = Depends(require_user)):
         cards=service_cards(page, user),
         finished_imports=finished_imports(page.db, user.itid),
     )
+
+
+def _back_to(target: str) -> str:
+    """Only pages of this app: /services (with the anchor of a service) or /submissions"""
+
+    if target == "/submissions":
+        return target
+    name = target.removeprefix("/services#service-")
+    return target if name in SERVICE_MODELS else "/services"
+
+
+@router.post("/surveys/check", dependencies=[Depends(csrf_protect)])
+def check_surveys(
+    page: Page = Depends(),
+    user: Users = Depends(require_user),
+    next: str = Form("/services"),
+):
+    """Reads the status of the surveys at once (after the user completed one)"""
+
+    surveys.refresh_user(page.db, user.itid)
+    flash(page.request, "The status of your surveys was read again.", "info")
+    return redirect(_back_to(next))
 
 
 @router.post("/services/{service}/start", dependencies=[Depends(csrf_protect)])

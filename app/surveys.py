@@ -12,6 +12,7 @@ participant is the table SurveyliteService of this app.
 
 import logging
 from dataclasses import dataclass, field
+from datetime import timedelta
 from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
@@ -31,6 +32,9 @@ STATUS_TEXT = {
     COMPLETED: "completed",
     "declined": "declined",
 }
+
+# seconds that a page waits for SurveyLite (at most SERVICE_API_TIMEOUT_SEC)
+PAGE_TIMEOUT_SEC = 3
 
 
 def participant_of(db: Session, user_id: int) -> SurveyliteService | None:
@@ -161,17 +165,43 @@ def assign_survey(
     return result
 
 
-def refresh_user(db: Session, user_id: int) -> list[SurveyAssignment]:
+def _read_recently(entry: SurveyliteService) -> bool:
+    """True: the status was read less than SURVEYLITE_REFRESH_SEC ago"""
+
+    seconds = get_settings().surveylite_refresh_sec
+    return (
+        seconds > 0
+        and entry.status_read_at is not None
+        and entry.status_read_at > utc_now() - timedelta(seconds=seconds)
+    )
+
+
+def refresh_user(
+    db: Session, user_id: int, force: bool = True
+) -> list[SurveyAssignment]:
     """Reads the status of the surveys of a user from surveylite.
 
-    If surveylite does not answer, the last known status stays.
+    force=False (pages): only if the last read is older than SURVEYLITE_REFRESH_SEC,
+    with a short timeout. If surveylite does not answer, the last known status stays.
     """
 
     entry = participant_of(db, user_id)
+    if entry is not None and not force and _read_recently(entry):
+        return assignments_of(db, user_id)
     if entry is not None:
+        timeout = (
+            None
+            if force
+            else min(PAGE_TIMEOUT_SEC, get_settings().service_api_timeout_sec)
+        )
+        # also after an error: a broken SurveyLite slows one page in the interval
+        entry.status_read_at = utc_now()
         try:
-            links = surveylite_api.participant_links(entry.surveylite_participant_id)
+            links = surveylite_api.participant_links(
+                entry.surveylite_participant_id, timeout=timeout
+            )
         except SurveyliteError as error:
+            db.commit()
             logger.warning("Survey status of user %s not read: %s", user_id, error)
         else:
             known = {row.survey_id: row for row in assignments_of(db, user_id)}
@@ -299,11 +329,12 @@ def blocked_services(
 
 
 def blocked_submissions(
-    db: Session, user_id: int, exercise_ids: list[int]
+    db: Session, user_id: int, exercise_ids: list[int], force: bool = False
 ) -> dict[int, Blocked]:
     """Exercises whose upload waits for a survey: exercise id -> the missing survey.
 
-    Reads the status from SurveyLite only if one of the exercises waits for a survey.
+    Reads the status from SurveyLite only if one of the exercises waits for a survey
+    (force=False: see refresh_user).
     """
 
     keys = {submission_key(exercise_id): exercise_id for exercise_id in exercise_ids}
@@ -314,7 +345,7 @@ def blocked_submissions(
         .count()
     ):
         return {}
-    blocked = blocked_services(db, user_id, refresh_user(db, user_id))
+    blocked = blocked_services(db, user_id, refresh_user(db, user_id, force))
     return {
         exercise_id: blocked[key] for key, exercise_id in keys.items() if key in blocked
     }

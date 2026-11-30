@@ -175,6 +175,8 @@ class SurveyliteService(Base):
     surveylite_pin = Column(String(50))
     # personal login link of /me (secret as the PIN)
     surveylite_login_url = Column(String(500))
+    # last read of the survey status from SurveyLite (UTC, empty: never)
+    status_read_at = Column(DateTime)
     created = Column(Boolean, default=False, nullable=False)
     deleted = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, server_default=func.now())

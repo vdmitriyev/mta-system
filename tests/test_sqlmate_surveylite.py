@@ -14,6 +14,7 @@ from app.models import (
 )
 from app.services import sqlmate_api, surveylite_api
 from app.services.surveylite_api import Survey, SurveyLink
+from app.timeutil import utc_now
 from tests.conftest import add_exercise, csrf_token, post, switch_on
 
 BASE = "https://mtas.example.org/surveylite"
@@ -33,6 +34,7 @@ class FakeSurveyLite:
         # False: SurveyLite before 0.21.0, without login links
         self.login_links = True
         self.down = False
+        self.reads = []  # timeout of each read of the survey status
 
     def _check(self):
         if self.down:
@@ -91,7 +93,8 @@ class FakeSurveyLite:
             self.links.setdefault((participant, survey_id), "not_started")
         return [self._link(p, survey_id) for p in participant_ids]
 
-    def participant_links(self, participant_id):
+    def participant_links(self, participant_id, timeout=None):
+        self.reads.append(timeout)
         self._check()
         return [
             self._link(participant, survey_id)
@@ -293,9 +296,14 @@ def test_sqlmate_waits_for_the_survey(student_client, db, student, surveylite):
     assert "Complete the survey" in card
     assert f'href="{BASE}/s/p1-7?auth=key-p1-1"' in card
     assert "4321" not in card and "Log in to sqlmate" not in card
+    assert 'action="/surveys/check"' in card
 
-    # the user completes the survey in surveylite
+    # the user completes the survey in surveylite and asks the app to check again
     surveylite.links[("p1", 7)] = "completed"
+    response = post(
+        student_client, "/surveys/check", {"next": "/services#service-sqlmate"}
+    )
+    assert response.headers["location"] == "/services#service-sqlmate"
     text = student_client.get("/services").text
     card = text[text.index('id="service-sqlmate"') :]
     card = card[: card.index("</section>")]
@@ -350,6 +358,81 @@ def test_last_known_status_counts_when_surveylite_is_down(
     surveylite.down = True
     text = student_client.get("/services").text
     assert 'data-secret="4321"' in text
+
+
+def blocked_sqlmate(db, student):
+    add_sqlmate(db, student)
+    provisioning.surveylite_participant(db, student.itid, force_create=True)
+    surveys.set_requirement(db, "sqlmate", SURVEY)
+    surveys.assign_survey(db, SURVEY, [student.itid])
+
+
+def test_pages_read_the_status_once_in_the_interval(
+    student_client, db, student, surveylite
+):
+    blocked_sqlmate(db, student)
+    student_client.get("/services")
+    student_client.get("/services")
+    student_client.get("/submissions")
+    assert surveylite.reads == [surveys.PAGE_TIMEOUT_SEC]
+
+    entry = surveys.participant_of(db, student.itid)
+    entry.status_read_at = utc_now() - timedelta(seconds=61)
+    db.commit()
+    student_client.get("/services")
+    assert len(surveylite.reads) == 2
+
+
+def test_status_is_read_on_each_page_with_interval_zero(
+    use_settings, student_client, db, student, surveylite
+):
+    use_settings(SURVEYLITE_REFRESH_SEC="0")
+    blocked_sqlmate(db, student)
+    student_client.get("/services")
+    student_client.get("/services")
+    assert len(surveylite.reads) == 2
+
+
+def test_surveylite_down_is_asked_once_in_the_interval(
+    student_client, db, student, surveylite
+):
+    blocked_sqlmate(db, student)
+    surveylite.down = True
+    assert "Complete the survey" in student_client.get("/services").text
+    assert "Complete the survey" in student_client.get("/services").text
+    assert len(surveylite.reads) == 1
+    db.expire_all()
+    assert surveys.participant_of(db, student.itid).status_read_at is not None
+
+
+def test_check_again_reads_the_status_at_once(student_client, db, student, surveylite):
+    blocked_sqlmate(db, student)
+    student_client.get("/services")
+    surveylite.links[("p1", 7)] = "completed"
+    assert "Complete the survey" in student_client.get("/services").text
+
+    response = post(student_client, "/surveys/check", {"next": "/submissions"})
+    assert response.headers["location"] == "/submissions"
+    assert surveylite.reads[-1] is None  # full timeout, not the one of the pages
+    assert "Complete the survey" not in student_client.get("/services").text
+
+
+@pytest.mark.parametrize(
+    "target", ["https://evil.example/", "//evil.example", "/services#service-x"]
+)
+def test_check_again_stays_in_the_app(student_client, surveylite, target):
+    response = post(student_client, "/surveys/check", {"next": target})
+    assert response.headers["location"] == "/services"
+
+
+def test_check_again_needs_csrf(student_client):
+    response = student_client.post("/surveys/check", follow_redirects=False)
+    assert response.status_code == 403
+
+
+def test_check_again_needs_a_login(client):
+    response = post(client, "/surveys/check", token_from="/login")
+    assert response.headers["location"].startswith("/login")
 
 
 # ---------- admin pages ----------
@@ -669,12 +752,16 @@ def test_upload_of_one_exercise_waits_for_the_survey(
     assert (uploaded(db, "EX01"), uploaded(db, "EX02")) == (0, 1)
     assert "Then you can upload files" in student_client.get("/submissions").text
 
-    # the status comes from SurveyLite on the next visit
+    # completed just now: the page still has the old status, the upload reads it again
     surveylite.links[("p1", 7)] = "completed"
-    text = student_client.get("/submissions").text
-    assert 'action="/submissions/EX01/upload"' in text
+    assert 'action="/submissions/EX01/upload"' not in (
+        student_client.get("/submissions").text
+    )
     upload_pdf(student_client, "EX01")
     assert uploaded(db, "EX01") == 1
+    assert (
+        'action="/submissions/EX01/upload"' in student_client.get("/submissions").text
+    )
 
 
 def test_upload_waits_for_a_survey_not_given(student_client, db, student):
