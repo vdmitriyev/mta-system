@@ -123,6 +123,8 @@ def test_services_follow_the_order_of_the_settings(
         for name in ("pgadmin4", "postgresql", "metabase", "jupyterhub")
     ]
     assert positions == sorted(positions)
+    for name in ("pgadmin4", "postgresql", "metabase", "jupyterhub"):
+        assert f'href="#service-{name}"' in text
 
 
 def test_passwords_are_masked_until_the_user_shows_them(

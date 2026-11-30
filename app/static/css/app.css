@@ -937,6 +937,52 @@ textarea.input {
   font-size: 1.15rem;
 }
 
+/* page Services: a darker heading row, and a link to each card */
+.service-card {
+  scroll-margin-top: 5rem;
+}
+
+.service-card:target {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-soft);
+}
+
+.service-card > .card-head {
+  margin: -1.25rem -1.25rem 0.9rem;
+  padding: 0.85rem 1.25rem;
+  background: var(--neutral-soft);
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.anchor-link {
+  display: inline-grid;
+  place-items: center;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.service-card:hover .anchor-link,
+.anchor-link:focus-visible,
+.anchor-link.is-done {
+  opacity: 1;
+}
+
+.anchor-link:hover {
+  color: var(--primary);
+}
+
+.anchor-link.is-done {
+  color: var(--success);
+}
+
+@media (hover: none) {
+  .anchor-link {
+    opacity: 1;
+  }
+}
+
 .card-foot {
   display: flex;
   flex-wrap: wrap;

@@ -2,6 +2,12 @@
 History
 =======
 
+2.7.6 (2026-11-30)
+-------------------
+
+* Page **Services**: each service has a link icon next to its name. A click on it copies the link to this service, for example `/services#service-postgresql`. Someone who opens the link goes straight to the service, and the page shows it with a blue outline.
+* Page **Services**: the top row of each service, with its name, has a darker background.
+
 2.7.5 (2026-11-29)
 -------------------
 

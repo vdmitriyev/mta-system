@@ -15,11 +15,12 @@
 {# one service per row, over the full width #}
 <div class="block-list">
   {% for card in cards %}
-  <section class="card" id="service-{{ card.name }}">
+  <section class="card service-card" id="service-{{ card.name }}">
     <div class="card-head">
       <div class="row">
         <span class="service-icon">{{ ui.icon(icons.get(card.name, "box")) }}</span>
         <h2>{{ card.title }}</h2>
+        <a class="anchor-link" href="#service-{{ card.name }}" data-copy-link title="Link to {{ card.title }}" aria-label="Link to {{ card.title }}">{{ ui.icon("link") }}</a>
       </div>
       {% if card.status is defined %}{{ ui.container_badge(card.status, card.name) }}{% endif %}
     </div>

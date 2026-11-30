@@ -99,6 +99,18 @@
     });
   });
 
+  // a link to a part of the page: go there and copy the full address
+  each("[data-copy-link]", function (link) {
+    link.addEventListener("click", function () {
+      copyText(location.origin + location.pathname + link.hash).then(function () {
+        link.classList.add("is-done");
+        setTimeout(function () {
+          link.classList.remove("is-done");
+        }, 1500);
+      }, function () {});
+    });
+  });
+
   // ----- show and hide passwords -----
   each("[data-reveal]", function (button) {
     const target = document.getElementById(button.dataset.reveal);
