@@ -18,6 +18,42 @@ def test_statuses_of_known_and_unknown_containers(docker):
     assert docker_ctl.container_statuses([]) == {}
 
 
+def test_statuses_need_one_request_to_docker(docker, monkeypatch):
+    for port in range(3001, 3011):
+        docker.containers.add(f"metabase-{port}", "exited")
+
+    def per_container(*args, **kwargs):
+        raise AssertionError("no request per container")
+
+    monkeypatch.setattr(docker.containers, "list", per_container)
+    monkeypatch.setattr(docker.containers, "get", per_container)
+
+    statuses = docker_ctl.container_statuses(["metabase-3001", "metabase-3002"])
+    assert statuses == {"metabase-3001": "exited", "metabase-3002": "exited"}
+    assert docker.api.calls == 1
+    assert docker_ctl.containers_summary()["total"] == 10
+
+
+def test_statuses_compare_full_names(docker):
+    docker.containers.add("metabase-3001", "running")
+    assert docker_ctl.container_statuses(["metabase-300"]) == {
+        "metabase-300": "unknown"
+    }
+
+
+def test_statuses_are_unknown_if_docker_fails(docker, monkeypatch):
+    docker.containers.add("metabase-3001", "running")
+
+    def broken(all=False):
+        raise RuntimeError("daemon error")
+
+    monkeypatch.setattr(docker.api, "containers", broken)
+    assert docker_ctl.container_statuses(["metabase-3001"]) == {
+        "metabase-3001": "unknown"
+    }
+    assert docker_ctl.containers_summary() == {"total": 0, "running": 0, "exited": 0}
+
+
 def test_start_and_stop(docker):
     container = docker.containers.add("metabase-3001", "exited")
     assert docker_ctl.run_action("metabase-3001", "start") is True

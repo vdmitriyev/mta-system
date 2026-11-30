@@ -2,6 +2,11 @@
 History
 =======
 
+2.7.7 (2026-11-30)
+-------------------
+
+* Page **Services** and the admin pages load faster: the app reads the state of all containers with one request to Docker. Before, it asked Docker once more for each container on the server.
+
 2.7.6 (2026-11-30)
 -------------------
 

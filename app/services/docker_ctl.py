@@ -75,17 +75,35 @@ def list_containers(only_running: bool = False) -> list:
         return []
 
 
+def _container_states() -> dict:
+    """Name -> state of all containers, with one request to Docker.
+
+    containers.list() of docker-py asks Docker once more for each container.
+    """
+
+    client = _client_or_none()
+    if client is None:
+        return {}
+    try:
+        rows = client.api.containers(all=True)
+    except Exception as error:
+        logger.error("Cannot list the Docker containers: %s", error)
+        return {}
+    return {
+        name.lstrip("/"): row.get("State") or UNKNOWN
+        for row in rows
+        for name in row.get("Names") or []
+    }
+
+
 def container_statuses(names: list) -> dict:
     """Gets the status of the given containers: name -> status ("running", "exited", ...)"""
 
     wanted = {name for name in names if name}
-    statuses = {name: UNKNOWN for name in wanted}
     if not wanted:
-        return statuses
-    for container in list_containers():
-        if container.name in wanted:
-            statuses[container.name] = container.status
-    return statuses
+        return {}
+    states = _container_states()
+    return {name: states.get(name, UNKNOWN) for name in wanted}
 
 
 def run_action(container_name: str, action: str, timeout: int | None = None) -> bool:
@@ -155,12 +173,12 @@ def containers_info(log_lines: int = 20) -> list:
 
 
 def containers_summary() -> dict:
-    containers = list_containers()
-    running = sum(1 for container in containers if container.status == "running")
+    states = list(_container_states().values())
+    running = states.count("running")
     return {
-        "total": len(containers),
+        "total": len(states),
         "running": running,
-        "exited": len(containers) - running,
+        "exited": len(states) - running,
     }
 
 

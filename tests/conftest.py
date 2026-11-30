@@ -306,9 +306,26 @@ class FakeNetworks:
         return name
 
 
+class FakeApi:
+    """Low-level API: the plain answer of GET /containers/json"""
+
+    def __init__(self, containers: FakeContainers):
+        self._containers = containers
+        self.calls = 0
+
+    def containers(self, all=False):
+        self.calls += 1
+        return [
+            {"Names": ["/" + c.name], "State": c.status}
+            for c in self._containers.items
+            if c.status != "removed" and (all or c.status == "running")
+        ]
+
+
 class FakeDocker:
     def __init__(self):
         self.containers = FakeContainers()
+        self.api = FakeApi(self.containers)
         self.images = FakeImages()
         self.networks = FakeNetworks()
 
