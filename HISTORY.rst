@@ -2,6 +2,12 @@
 History
 =======
 
+2.8.1 (2026-12-04)
+-------------------
+
+* New automatic notifications: "New page: Projects" and "New project: <title>" (new event `project`; add it to `NOTIFICATIONS_AUTO` if you set this setting).
+* Page **Account**: notifications are separate boxes; new ones have a green bar.
+
 2.8.0 (2026-12-03)
 -------------------
 

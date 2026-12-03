@@ -16,7 +16,7 @@ from fastapi import (
 )
 from fastapi.responses import Response
 
-from app import projects
+from app import notifications, projects
 from app.admin_log import log_action
 from app.config import PROJECT_TASK_MAX_MB
 from app.emails import SUBJECT_PREFIX
@@ -176,6 +176,7 @@ async def project_save(request: Request, page: Page = Depends()):
     if any(not row["title"] for row, _due in milestone_rows):
         return invalid("Enter a title for each milestone.")
 
+    was_visible = project is not None and project.visible
     if project is None:
         project = Projects(code=values["code"])
         page.db.add(project)
@@ -187,8 +188,15 @@ async def project_save(request: Request, page: Page = Depends()):
     project.sort_order = sort_order
     page.db.flush()
     projects.replace_milestones(page.db, project, milestone_rows)
+    message = f"Project {project.code} was saved."
+    if not was_visible and notifications.project_shown(
+        page.db, project, page.visibility.get("projects", False)
+    ):
+        message += (
+            " A notification for the users waits at Notifications: show it there."
+        )
     log_action(page.db, page.user, "project_saved", details=project.code)
-    flash(page.request, f"Project {project.code} was saved.", "success")
+    flash(page.request, message, "success")
     return redirect(detail_url(project))
 
 

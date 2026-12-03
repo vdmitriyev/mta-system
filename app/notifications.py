@@ -2,7 +2,8 @@
 
 Admins write messages (and can send them by e-mail: first a test to themselves, then
 to the users). The app adds automatic notifications for events (setting NOTIFICATIONS_AUTO):
-a service, a dataset or a page is shown, a download or a survey is added, a new version.
+a service, a dataset, a page or a project is shown, a download or a survey is added,
+a new version.
 Automatic notifications start hidden: an admin shows them on the page Notifications.
 """
 
@@ -47,6 +48,7 @@ KIND_LABELS = {
     "dataset": "New dataset",
     "page": "New page",
     "download": "New download",
+    "project": "New project",
     "survey": "New survey",
     "version": "New version",
 }
@@ -58,6 +60,7 @@ PAGES = {
     "submissions": "Submissions",
     "reviews": "Reviews",
     "bonus": "Bonus points",
+    "projects": "Projects",
 }
 
 logger = logging.getLogger(__name__)
@@ -541,6 +544,20 @@ def download_added(db: Session, item, page_visible: bool) -> bool:
         f"New download available: {item.title}",
         item.description or "",
         event_key=f"download:{item.itid}",
+    )
+
+
+def project_shown(db: Session, project, page_visible: bool) -> bool:
+    """A visible project (on a visible page Projects) is new for the users"""
+
+    if not (project.visible and page_visible):
+        return False
+    return notify(
+        db,
+        "project",
+        f"New project: {project.title}",
+        f"The project {project.title} is now on the page **Projects**.",
+        event_key=f"project:{project.itid}",
     )
 
 

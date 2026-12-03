@@ -544,6 +544,49 @@ def test_page_shown_tells_all_users(admin_client, student_browser, db):
     assert "New page: Downloads" in student_browser.get("/account").text
 
 
+def test_projects_page_shown_tells_all_users(admin_client, db):
+    post(
+        admin_client,
+        "/mtas-admin/visibility",
+        {"ui_key": "projects", "visible": "true"},
+    )
+    row = db.query(Notification).one()
+    assert (row.kind, row.title, row.audience) == ("page", "New page: Projects", None)
+
+
+def save_project(client, code="PRJ", visible=True, original=""):
+    values = {"code": code, "title": "Data project", "original_code": original}
+    if visible:
+        values["visible"] = "on"
+    return post(client, "/mtas-admin/projects/edit", values)
+
+
+def test_project_shown_on_a_visible_page(admin_client, db):
+    # the page Projects is hidden: the project is not new for the users yet
+    save_project(admin_client, "P1")
+    assert db.query(Notification).count() == 0
+
+    change_ui_visibility_settings(db, "projects", True)
+    save_project(admin_client, "P2", visible=False)
+    assert db.query(Notification).count() == 0
+    save_project(admin_client, "P2", original="P2")
+    row = db.query(Notification).one()
+    assert (row.kind, row.title, row.audience, row.hidden) == (
+        "project",
+        "New project: Data project",
+        None,
+        True,
+    )
+    assert row.body == "The project Data project is now on the page **Projects**."
+    assert "waits at Notifications" in admin_client.get("/mtas-admin/projects").text
+
+    # saved again, or hidden and shown again: no second notification
+    save_project(admin_client, "P2", original="P2")
+    save_project(admin_client, "P2", visible=False, original="P2")
+    save_project(admin_client, "P2", original="P2")
+    assert db.query(Notification).count() == 1
+
+
 def test_self_start_switch_gives_nothing(admin_client, db):
     change_ui_visibility_settings(db, "metabase_self_managment", False)
     post(
@@ -580,7 +623,7 @@ def test_new_download_on_a_visible_page(db):
     row = db.query(Notification).one()
     assert (row.kind, row.title, row.body) == (
         "download",
-        "New download: Task 3",
+        "New download available: Task 3",
         "PDF",
     )
 
@@ -826,7 +869,7 @@ def test_email_history(admin_client, db, mails, student, admin):
     assert "<h2>Notification rules</h2>" in rules
     assert "<th data-sort>Kind</th>" in rules
     assert '<td class="small nowrap">Message</td>' in rules
-    assert rules.count('<span class="badge success">on</span>') == 6
+    assert rules.count('<span class="badge success">on</span>') == 7
     assert 'href="/mtas-admin/notifications/emails"' in rules
 
     page = admin_client.get("/mtas-admin/notifications/emails").text

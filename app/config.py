@@ -62,7 +62,15 @@ DOWNLOAD_MAX_MB = 50
 PROJECT_TASK_MAX_MB = 20
 
 # events that give an automatic notification (setting NOTIFICATIONS_AUTO)
-NOTIFICATION_EVENTS = ("service", "dataset", "page", "download", "survey", "version")
+NOTIFICATION_EVENTS = (
+    "service",
+    "dataset",
+    "page",
+    "download",
+    "project",
+    "survey",
+    "version",
+)
 
 DEFAULT_SERVICES_UI = [
     "pgadmin4",

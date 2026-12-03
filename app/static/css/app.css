@@ -1494,26 +1494,29 @@ progress {
 
 /* page Account: notifications */
 .notification-list {
+  display: grid;
+  gap: 0.85rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* each notification is a box of its own */
 .notification {
   display: grid;
+  justify-items: start;
   gap: 0.45rem;
-  padding: 0.8rem 0;
-  border-top: 1px solid var(--border);
-}
-
-.notification:first-child {
-  border-top: 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  /* seen: almost white */
+  background: color-mix(in srgb, var(--surface-2) 30%, var(--surface));
 }
 
 .notification.unread {
-  margin-left: -0.8rem;
-  padding-left: 0.65rem;
-  border-left: 3px solid var(--primary);
+  padding-left: calc(1rem - 3px);
+  border-left: 3px solid var(--success);
+  background: var(--surface);
 }
 
 .notification-head {
@@ -1548,6 +1551,7 @@ progress {
 
 .notification-body {
   margin: 0;
+  justify-self: stretch;
 }
 
 /* Markdown of the admins (app/markdown_text.py) */
@@ -1581,7 +1585,7 @@ progress {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  margin: 0.8rem 0 0;
+  margin: 1rem 0 0;
   padding-top: 0.8rem;
   border-top: 1px solid var(--border);
 }
