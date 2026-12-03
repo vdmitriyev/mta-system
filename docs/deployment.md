@@ -131,6 +131,7 @@ To update a server from pgAdmin 8.x (mta-system 2.4.2 or older):
 `task prod:backup` copies the SQLite database of the app to `.backups/`, for example `.backups/20261113-201500-mta-system.db`. It also packs the folder `submissions/` into `.backups/20261113-201500-submissions.tar.gz`. The names start with the date and time.
 
 * It also packs the files of the admin page **Downloads** (`data/downloads/`) into `<date>-<time>-downloads.tar.gz`.
+* It also packs the task PDFs of the admin page **Projects** (`student_projects/`) into `<date>-<time>-student_projects.tar.gz`.
 * Only the database: `task prod:backup -- --no-files`.
 * It keeps the newest 14 backups of each kind and deletes the older ones. Change the number with `BACKUP_KEEP` in the env file (`0`: keep all), or once with `task prod:backup -- --keep 30`. Other files in `.backups/`, e.g. the CSV of the exercises, stay.
 
@@ -162,6 +163,22 @@ The admin page **Downloads** offers files to the users: PDF, ZIP, MD, TXT or SQL
 * A file can belong to an exercise with a bonus part. The users then see the name and code of the exercise next to the file.
 * A file that is not visible stays on the server, e.g. the solution until the deadline.
 * The files are in `data/downloads/` (`DOWNLOADS_DIR`), in the folder of the database. `task prod:backup` packs them.
+
+### Projects
+
+Students apply for a project. The admin gives them tasks from a pool of PDF files. The students enter the link to their repository.
+
+* The users do not see the page at first. Switch it on at **Visibility** → **Menu: Projects**.
+* **Projects** → **Add project**: code, title, the text "how the project is organised" (Markdown), the application deadline, the submission deadline and the milestones (internal deadlines). The users see only projects with the tick "visible".
+* Until the application deadline, the users can apply (with an optional note) and cancel.
+* Open a project to add tasks to its pool: PDF files, at most 20 MB. A task that was assigned cannot be deleted; archive it instead. An archived task cannot be assigned any more; students who have it keep it.
+* **Applicants**: the students who wait for a task come first. **Assign** next to a student opens the task pool: each task shows whether the student has it and how many other students have it. **Assign** in a row gives the task to the student. A task can go to several students.
+* **Add an applicant** (below the table) adds a registered user by e-mail, also after the application deadline. **Cancel** cancels the application of a student without a task.
+* **E-mail with the task**: after **Assign** (with the tick, on by default) or with **Send e-mail** in the list of the assigned tasks, the e-mail page opens. Edit the subject and the text (`{task}` and `{file}` get the values of the student), send a test to yourself, then send it. The student gets the PDF attached. The text is saved for the project; **Default text** brings back the text of `app/templates/emails/project_task_body.txt`. The e-mails are on the page **Notifications** → **E-mail history**.
+* **Withdraw** needs a comment. The student no longer sees the task, but sees the comment. Optional: an e-mail to the student.
+* Until the submission deadline, the students enter the link to their repository: `github.com`, `gitlab.com` or `gitlab.<domain>` (e.g. `https://gitlab.uni-example.de/name/repository`). Each change is kept; the admin sees the newest link.
+* **Download CSV**: the assignments with the repository links and the withdrawals.
+* The task PDFs are in `student_projects/` (`STUDENT_PROJECTS_DIR`). `compose.prod.yaml` maps the folder to the host, so the files stay after a restart.
 
 ### Admin actions
 

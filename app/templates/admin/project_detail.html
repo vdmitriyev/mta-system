@@ -1,0 +1,258 @@
+{% extends "admin/base.html" %}
+{% block title %}Project {{ project.code }}{% endblock %}
+{% macro email_badge(row) -%}
+{% if row.email_status == "sent" %}<span class="badge success" title="Sent {{ row.emailed_at | local }}">sent</span>
+{% elif row.email_status == "failed" %}<span class="badge danger" title="{{ row.email_error or '' }}">failed</span>
+{% elif row.email_status == "sending" %}<span class="badge warning">being sent</span>
+{% else %}<span class="badge">not sent</span>{% endif %}
+{%- endmacro %}
+{% block admin %}
+{{ ui.page_head(project.title, "Project " ~ project.code) }}
+<div class="stack">
+<p class="row">
+  <a class="btn sm" href="/mtas-admin/projects">‹ All projects</a>
+  <a class="btn sm" href="/mtas-admin/projects/edit?code={{ project.code }}">{{ ui.icon("edit") }} Edit the project and milestones</a>
+  <a class="btn sm" href="/mtas-admin/projects/{{ project.code }}/export">{{ ui.icon("download") }} Download CSV</a>
+</p>
+{% if not enabled %}{{ ui.alert("The users do not see the page Projects yet. Switch it on at Visibility → Menu: Projects.", "warning") }}{% endif %}
+{% if not project.visible %}{{ ui.alert("This project is hidden: the users do not see it. Tick “visible” on the edit page.", "warning") }}{% endif %}
+
+<div class="grid stats">
+  {% for label, value in stats %}
+  <div class="stat"><div class="value">{{ value }}</div><div class="label">{{ label }}</div></div>
+  {% endfor %}
+</div>
+<div class="grid stats">
+  <div class="stat stat-date">
+    <div class="value">{{ project.application_deadline | local or "none" }}</div>
+    <div class="label">Application deadline{% if not can_apply %} · <span class="badge">passed</span>{% endif %}</div>
+  </div>
+  <div class="stat stat-date">
+    <div class="value">{{ project.submission_deadline | local or "none" }}</div>
+    <div class="label">Submission deadline</div>
+  </div>
+  <div class="stat stat-date">
+    <div class="value">{{ milestones | length }}</div>
+    <div class="label">Milestones</div>
+  </div>
+</div>
+<nav class="section-nav" aria-label="Parts of the page">
+  <a class="btn sm" href="#applicants-section">Applicants{% if waiting %} <span class="badge warning">{{ waiting }} waiting</span>{% endif %}</a>
+  <a class="btn sm" href="#assignments-section">Assigned tasks ({{ active | length }})</a>
+  <a class="btn sm" href="#pool-section">Task pool ({{ pool | length }})</a>
+  {% if withdrawn %}<a class="btn sm" href="#withdrawn-section">Withdrawn ({{ withdrawn | length }})</a>{% endif %}
+</nav>
+
+{# ---------- applicants ---------- #}
+<section id="applicants-section" class="stack">
+  <h2>Applicants</h2>
+  <p class="muted small">Students who wait for a task come first (yellow mark). <strong>Assign</strong> opens the task pool for the student.</p>
+  {{ ui.table_filter("applicants", applicants | length) }}
+  <div class="card flush">
+    <div class="table-wrap">
+      <table class="table" id="applicants">
+        <thead>
+          <tr><th data-sort>E-mail</th><th data-sort>Status</th><th>Note</th><th data-sort>Applied</th><th>Current task</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for application, student in applicants %}
+          {% set tasks_of = active_of.get(student.itid, []) %}
+          {% set is_applied = application.status == applied %}
+          <tr class="{{ 'needs-task' if is_applied and not tasks_of else '' }}{{ ' muted' if not is_applied else '' }}">
+            <td>{{ student.email }}</td>
+            <td>{% if is_applied %}<span class="badge info">applied</span>{% else %}<span class="badge">cancelled</span>{% endif %}</td>
+            <td class="small">{{ application.note or "" }}</td>
+            <td class="nowrap" data-value="{{ application.created_at }}">{{ application.created_at | local }}</td>
+            <td>{% for row in tasks_of %}<span class="badge success">{{ task_of[row.task_id].title }}</span> {% else %}<span class="muted">–</span>{% endfor %}</td>
+            <td class="nowrap">
+              {% if is_applied %}
+              <a class="btn sm {{ 'primary' if not tasks_of else '' }}" href="/mtas-admin/projects/{{ project.code }}/assign?user={{ student.itid }}">Assign</a>
+              {% if not tasks_of %}
+              <form method="post" action="/mtas-admin/projects/{{ project.code }}/applicants/cancel" class="inline-form" data-confirm="Cancel the application of {{ student.email }}?">
+                {{ ui.csrf(csrf_token) }}
+                <input type="hidden" name="user_id" value="{{ student.itid }}">
+                <button type="submit" class="btn sm" title="Cancel the application of {{ student.email }}">Cancel</button>
+              </form>
+              {% endif %}
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if not applicants %}<div class="empty">No applications yet.</div>{% endif %}
+  </div>
+  <details class="item add-applicant">
+    <summary><span>Add an applicant</span></summary>
+    <div class="body">
+      <form method="post" action="/mtas-admin/projects/{{ project.code }}/applicants/add" class="form">
+        {{ ui.csrf(csrf_token) }}
+        <div class="field">
+          <label for="add-email">E-mail of a registered user</label>
+          <div class="row nowrap">
+            <input class="input" type="email" id="add-email" name="email" placeholder="name@uni.example" required>
+            <button type="submit" class="btn primary">Add as applicant</button>
+          </div>
+          <span class="hint">For example a student who missed the application deadline. The student then appears in the table above.</span>
+        </div>
+      </form>
+    </div>
+  </details>
+</section>
+
+{# ---------- assigned tasks ---------- #}
+<section id="assignments-section" class="stack">
+  <div class="row between">
+    <h2>Assigned tasks</h2>
+    {% if active %}<a class="btn sm" href="/mtas-admin/notifications/emails">{{ ui.icon("mail") }} E-mail history</a>{% endif %}
+  </div>
+  {{ ui.table_filter("assignments", active | length) }}
+  <div class="card flush">
+    <div class="table-wrap">
+      <table class="table" id="assignments">
+        <thead>
+          <tr><th data-sort>E-mail</th><th data-sort>Task</th><th data-sort>Assigned</th><th>Repository</th><th data-sort>E-mail</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for row in active %}
+          {% set student = users.get(row.user_id) %}
+          {% set link = links.get(row.itid) %}
+          <tr>
+            <td>{{ student.email if student else row.user_id }}</td>
+            <td>{{ task_of[row.task_id].title }}</td>
+            <td class="nowrap" data-value="{{ row.assigned_at }}">{{ row.assigned_at | local }}</td>
+            <td class="small">{% if link %}<a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.url }}</a><br><span class="muted">{{ link.created_at | local }}</span>{% else %}<span class="badge">no link yet</span>{% endif %}</td>
+            <td data-value="{{ row.email_status or '' }}">{{ email_badge(row) }}</td>
+            <td class="nowrap">
+              <a class="btn sm" href="/mtas-admin/projects/{{ project.code }}/email?id={{ row.itid }}">{{ ui.icon("mail") }} {{ "Send again" if row.email_status == "sent" else "Send e-mail" }}</a>
+              <details class="action">
+                <summary class="btn sm danger">Withdraw</summary>
+                <form class="form" method="post" action="/mtas-admin/projects/{{ project.code }}/withdraw" data-confirm="Withdraw “{{ task_of[row.task_id].title }}” from {{ student.email if student else 'the student' }}?">
+                  {{ ui.csrf(csrf_token) }}
+                  <input type="hidden" name="assignment_id" value="{{ row.itid }}">
+                  <textarea class="input" name="comment" maxlength="500" rows="2" required placeholder="Reason (required): the student sees it" aria-label="Reason"></textarea>
+                  <label class="check"><input type="checkbox" name="notify" value="true" checked> Inform the student by e-mail</label>
+                  <button type="submit" class="btn sm danger">Withdraw the task</button>
+                </form>
+              </details>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if not active %}<div class="empty">No tasks assigned yet. Click <strong>Assign</strong> next to an applicant.</div>{% endif %}
+  </div>
+</section>
+
+{# ---------- task pool ---------- #}
+<section id="pool-section" class="stack">
+  <h2>Task pool</h2>
+  <div class="grid halves">
+    <section class="card">
+      <h3>Add a task</h3>
+      <form class="form" method="post" action="/mtas-admin/projects/{{ project.code }}/tasks/add" enctype="multipart/form-data" data-max-upload="{{ max_mb * 1024 * 1024 }}">
+        {{ ui.csrf(csrf_token) }}
+        <div class="field">
+          <label for="task-file">PDF file</label>
+          <input class="input" type="file" id="task-file" name="file" accept=".pdf" required>
+          <span class="hint">Only PDF, at most {{ max_mb }} MB. The file is also sent as an e-mail attachment.</span>
+          <span class="hint" data-upload-error hidden></span>
+        </div>
+        <div class="field">
+          <label for="task-title">Title</label>
+          <input class="input" type="text" id="task-title" name="title" maxlength="200">
+          <span class="hint">Empty: the file name.</span>
+        </div>
+        <div class="field">
+          <label for="task-description">Description (optional)</label>
+          <textarea class="input" id="task-description" name="description" rows="2"></textarea>
+          <span class="hint">The student sees it above the PDF link. Markdown.</span>
+        </div>
+        <div class="row"><button type="submit" class="btn primary">Add the task</button></div>
+      </form>
+    </section>
+    <section class="card flush">
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Title</th><th>File</th><th class="num">Students</th><th></th></tr></thead>
+          <tbody>
+            {% for task in pool %}
+            <tr{% if task.archived %} class="muted"{% endif %}>
+              <td>{{ task.title }}{% if task.archived %} <span class="badge">archived</span>{% endif %}{% if task.description %}<br><span class="muted small">{{ task.description | markdown_inline }}</span>{% endif %}</td>
+              <td><a href="/mtas-admin/projects/tasks/file/{{ task.itid }}" target="_blank" rel="noopener">{{ task.original_name }}</a><br><span class="muted small">{{ format_size(task.size_bytes) }}</span></td>
+              <td class="num">{{ holders.get(task.itid, 0) }}</td>
+              <td class="nowrap">
+                <details class="action">
+                  <summary class="btn sm">{{ ui.icon("edit") }} Edit</summary>
+                  <form class="form" method="post" action="/mtas-admin/projects/{{ project.code }}/tasks/edit" enctype="multipart/form-data" data-max-upload="{{ max_mb * 1024 * 1024 }}">
+                    {{ ui.csrf(csrf_token) }}
+                    <input type="hidden" name="id" value="{{ task.itid }}">
+                    <label class="small" for="title-{{ task.itid }}">Title</label>
+                    <input class="input" type="text" id="title-{{ task.itid }}" name="title" value="{{ task.title }}" maxlength="200" required>
+                    <label class="small" for="description-{{ task.itid }}">Description</label>
+                    <textarea class="input" id="description-{{ task.itid }}" name="description" rows="2">{{ task.description or "" }}</textarea>
+                    <label class="small" for="file-{{ task.itid }}">New PDF (optional; students with this task see the new file)</label>
+                    <input class="input" type="file" id="file-{{ task.itid }}" name="file" accept=".pdf">
+                    <span class="hint" data-upload-error hidden></span>
+                    <button type="submit" class="btn sm primary">Save</button>
+                  </form>
+                </details>
+                <form method="post" action="/mtas-admin/projects/{{ project.code }}/tasks/archive" class="inline-form">
+                  {{ ui.csrf(csrf_token) }}
+                  <input type="hidden" name="id" value="{{ task.itid }}">
+                  {% if task.archived %}
+                  <button type="submit" class="btn sm">Back to the pool</button>
+                  {% else %}
+                  <input type="hidden" name="archived" value="true">
+                  <button type="submit" class="btn sm" title="It can no longer be assigned. Students who have it keep it.">Archive</button>
+                  {% endif %}
+                </form>
+                {% if task.itid not in assigned_tasks %}
+                <form method="post" action="/mtas-admin/projects/{{ project.code }}/tasks/delete" class="inline-form" data-confirm="Delete the task {{ task.title }}? The file is removed from the server.">
+                  {{ ui.csrf(csrf_token) }}
+                  <input type="hidden" name="id" value="{{ task.itid }}">
+                  <button type="submit" class="btn sm danger">{{ ui.icon("trash") }} Delete</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if not pool %}<div class="empty">No tasks yet. Add the first PDF on the left.</div>{% endif %}
+    </section>
+  </div>
+</section>
+
+{# ---------- withdrawn ---------- #}
+{% if withdrawn %}
+<section id="withdrawn-section" class="stack">
+  <h2>Withdrawn tasks</h2>
+  <div class="card flush">
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>E-mail</th><th>Task</th><th>Assigned</th><th>Withdrawn</th><th>Reason</th><th>Repository</th></tr></thead>
+        <tbody>
+          {% for row in withdrawn %}
+          {% set student = users.get(row.user_id) %}
+          {% set link = links.get(row.itid) %}
+          <tr>
+            <td>{{ student.email if student else row.user_id }}</td>
+            <td>{{ task_of[row.task_id].title }}</td>
+            <td class="nowrap">{{ row.assigned_at | local }}</td>
+            <td class="nowrap">{{ row.withdrawn_at | local }}</td>
+            <td class="small">{{ row.withdraw_comment }}</td>
+            <td class="small">{% if link %}{{ link.url }}{% else %}–{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endif %}
+</div>
+{% endblock %}

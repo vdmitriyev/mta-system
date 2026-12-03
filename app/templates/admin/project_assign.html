@@ -1,0 +1,76 @@
+{% extends "admin/base.html" %}
+{% block title %}Assign a task · {{ project.code }}{% endblock %}
+{% block admin %}
+{{ ui.page_head("Assign a task to " ~ student.email, project.title) }}
+<div class="stack">
+<p class="row">
+  <a class="btn sm" href="/mtas-admin/projects/{{ project.code }}#applicants-section">‹ Back to the applicants</a>
+</p>
+<p class="small">
+  Applied {{ application.created_at | local }}.
+  {% if application.note %}Note of the student: <em>{{ application.note }}</em>{% endif %}
+</p>
+{% if withdrawn %}
+<div class="alert warning" role="status">
+  Withdrawn before:
+  {% for row in withdrawn %}“{{ task_of[row.task_id].title }}” ({{ row.withdrawn_at | local }}: {{ row.withdraw_comment }}){{ "; " if not loop.last }}{% endfor %}
+</div>
+{% endif %}
+
+<form method="post" action="/mtas-admin/projects/{{ project.code }}/assign">
+  {{ ui.csrf(csrf_token) }}
+  <input type="hidden" name="user_id" value="{{ student.itid }}">
+  {{ ui.table_filter("assign-tasks", pool | length, "Filter by task") }}
+  <div class="card flush">
+    <div class="table-wrap">
+      <table class="table" id="assign-tasks">
+        <thead>
+          <tr><th data-sort>Task</th><th>File</th><th data-sort>This student</th><th data-sort="number">Other students</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for task in pool %}
+          {% set mine = own.get(task.itid) %}
+          {% set others = holders.get(task.itid, 0) - (1 if mine else 0) %}
+          <tr{% if mine %} class="assigned"{% endif %}>
+            <td>
+              <strong>{{ task.title }}</strong>{% if task.archived %} <span class="badge">archived</span>{% endif %}
+              {% if task.description %}<br><span class="muted small">{{ task.description | markdown_inline }}</span>{% endif %}
+            </td>
+            <td><a href="/mtas-admin/projects/tasks/file/{{ task.itid }}" target="_blank" rel="noopener">{{ task.original_name }}</a><br><span class="muted small">{{ format_size(task.size_bytes) }}</span></td>
+            <td data-value="{{ 'assigned' if mine else 'not assigned' }}">
+              {% if mine %}<span class="badge success">assigned</span><br><span class="muted small">{{ mine.assigned_at | local }}</span>{% else %}<span class="badge">not assigned</span>{% endif %}
+            </td>
+            <td class="num">{{ others }}</td>
+            <td class="nowrap">
+              {% if not mine %}
+              <button type="submit" name="task_id" value="{{ task.itid }}" class="btn sm primary">Assign</button>
+              {% else %}
+              <details class="action">
+                <summary class="btn sm danger">Withdraw</summary>
+                <div class="form">
+                  <textarea class="input" name="comment" form="withdraw-{{ mine.itid }}" maxlength="500" rows="2" required placeholder="Reason (required): the student sees it" aria-label="Reason"></textarea>
+                  <label class="check"><input type="checkbox" name="notify" value="true" form="withdraw-{{ mine.itid }}" checked> Inform the student by e-mail</label>
+                  <button type="submit" form="withdraw-{{ mine.itid }}" class="btn sm danger">Withdraw the task</button>
+                </div>
+              </details>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if not pool %}<div class="empty">The pool has no task yet. <a href="/mtas-admin/projects/{{ project.code }}#pool-section">Add a PDF</a> first.</div>{% endif %}
+  </div>
+  <label class="check"><input type="checkbox" name="send_email" value="true" checked> After assigning, open the e-mail with the task (edit, test, send)</label>
+</form>
+{# the forms of the Withdraw buttons: a form cannot be inside the form above #}
+{% for mine in own.values() %}
+<form method="post" action="/mtas-admin/projects/{{ project.code }}/withdraw" id="withdraw-{{ mine.itid }}" hidden data-confirm="Withdraw “{{ task_of[mine.task_id].title }}” from {{ student.email }}?">
+  {{ ui.csrf(csrf_token) }}
+  <input type="hidden" name="assignment_id" value="{{ mine.itid }}">
+  <input type="hidden" name="back" value="assign">
+</form>
+{% endfor %}
+</div>
+{% endblock %}

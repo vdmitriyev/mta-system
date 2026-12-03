@@ -58,6 +58,8 @@ MAX_USERS_NGINX_GENERATE = 100
 MAX_UPLOAD_MB = 10
 # Upper limit of a file on the admin page Downloads (nginx allows 64 MB)
 DOWNLOAD_MAX_MB = 50
+# Upper limit of a task PDF of a project (it is also sent as an e-mail attachment)
+PROJECT_TASK_MAX_MB = 20
 
 # events that give an automatic notification (setting NOTIFICATIONS_AUTO)
 NOTIFICATION_EVENTS = ("service", "dataset", "page", "download", "survey", "version")
@@ -148,6 +150,8 @@ class Settings(BaseSettings):
     submission_max_files: PositiveInt = 5
     # files that the users can download (admin page Downloads)
     downloads_dir: Path = Path("data", "downloads")
+    # task PDFs of the student projects (admin page Projects)
+    student_projects_dir: Path = Path("student_projects")
 
     # backups of db-backup (task prod:backup) of each kind that stay; 0: all stay
     backup_keep: Annotated[int, Field(ge=0)] = 14
@@ -292,7 +296,9 @@ class Settings(BaseSettings):
     def _clean_domains(cls, value: list[str]) -> list[str]:
         return [domain.lower().lstrip("@") for domain in value]
 
-    @field_validator("mtas_db_path", "submissions_dir", "downloads_dir")
+    @field_validator(
+        "mtas_db_path", "submissions_dir", "downloads_dir", "student_projects_dir"
+    )
     @classmethod
     def _db_path_in_project(cls, value: Path) -> Path:
         return value if value.is_absolute() else BASE_DIR / value

@@ -1,0 +1,82 @@
+{% extends "admin/base.html" %}
+{% set title = "Edit project " ~ project.code if project else "Add project" %}
+{% block title %}{{ title }}{% endblock %}
+{% macro date_field(name, label, value, hint) %}
+<div class="field">
+  <label for="{{ name }}">{{ label }}</label>
+  <span class="datepicker">
+    <input class="input short" type="text" autocomplete="off" placeholder="DD.MM.YYYY HH:MM" data-datepicker id="{{ name }}" name="{{ name }}" value="{{ value }}">
+    <button type="button" class="btn datepicker-toggle" aria-label="Choose the date" aria-expanded="false">{{ ui.icon("calendar") }}</button>
+  </span>
+  <span class="hint">{{ hint }}</span>
+</div>
+{% endmacro %}
+{% block admin %}
+{{ ui.page_head(title) }}
+<section class="card">
+  {% if error %}{{ ui.alert(error, "danger") }}{% endif %}
+  <form class="form" method="post" action="/mtas-admin/projects/edit">
+    {{ ui.csrf(csrf_token) }}
+    <input type="hidden" name="original_code" value="{{ project.code if project else '' }}">
+    <div class="field">
+      <label for="code">Code</label>
+      {% if project %}
+        <input class="input short" type="text" id="code" value="{{ values.code }}" disabled>
+        <span class="hint">The code cannot be changed.</span>
+      {% else %}
+        <input class="input short" type="text" id="code" name="code" value="{{ values.code }}" required maxlength="20" pattern="[A-Za-z0-9_\-]{1,20}">
+        <span class="hint">For example PRJ2026. Letters, digits, "_" and "-".</span>
+      {% endif %}
+    </div>
+    <div class="field">
+      <label for="title">Title</label>
+      <input class="input" type="text" id="title" name="title" value="{{ values.title }}" required maxlength="200">
+    </div>
+    <div class="field">
+      <label for="description">How the project is organised</label>
+      <textarea class="input" id="description" name="description" rows="10">{{ values.description }}</textarea>
+      <span class="hint">All users see this text, also before they apply. Markdown: **bold**, *italic*, lists with "- ", [text](https://...).</span>
+    </div>
+    {{ date_field("application_deadline", "Application deadline", values.application_deadline, "Until then, the users can apply and cancel. Format DD.MM.YYYY HH:MM, local time of the server. Empty: no deadline.") }}
+    {{ date_field("submission_deadline", "Submission deadline", values.submission_deadline, "Until then, the users can enter and change the link to their repository. Empty: no deadline.") }}
+    <div class="field">
+      <label for="sort_order">Order</label>
+      <input class="input short" type="text" id="sort_order" name="sort_order" inputmode="numeric" value="{{ values.sort_order }}">
+    </div>
+    <label class="check"><input type="checkbox" name="visible" {% if values.visible %}checked{% endif %}> The users can see the project</label>
+
+    <h2>Milestones (internal deadlines)</h2>
+    <p class="muted small">All users see them with the project. Empty rows are ignored. Save to get more empty rows.</p>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Title</th><th>Date</th><th>Description</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td><input class="input" type="text" name="milestone_title" value="{{ row.title }}" maxlength="200" aria-label="Title of milestone {{ loop.index }}"></td>
+            <td><input class="input short" type="text" name="milestone_due" value="{{ row.due }}" placeholder="DD.MM.YYYY HH:MM" aria-label="Date of milestone {{ loop.index }}"></td>
+            <td><input class="input" type="text" name="milestone_description" value="{{ row.description }}" aria-label="Description of milestone {{ loop.index }}"></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="row">
+      <button type="submit" class="btn primary">Save</button>
+      <a class="btn" href="{{ '/mtas-admin/projects/' ~ project.code if project else '/mtas-admin/projects' }}">Back</a>
+    </div>
+  </form>
+</section>
+{% if project %}
+<section class="card">
+  <h2>Delete the project</h2>
+  <p class="muted small">Only possible while no task was assigned. The applications, milestones and task files are deleted too.</p>
+  <form method="post" action="/mtas-admin/projects/delete" class="inline-form" data-confirm="Delete the project {{ project.code }}?">
+    {{ ui.csrf(csrf_token) }}
+    <input type="hidden" name="code" value="{{ project.code }}">
+    <button type="submit" class="btn danger">{{ ui.icon("trash") }} Delete the project</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

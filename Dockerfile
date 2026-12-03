@@ -34,11 +34,12 @@ COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 # Files can come from Windows: convert line endings of the entrypoint
 RUN dos2unix /usr/local/bin/docker-entrypoint.sh \
     && chmod +x /usr/local/bin/docker-entrypoint.sh \
-    && mkdir -p .logs data submissions
+    && mkdir -p .logs data submissions student_projects
 
 # The SQLite database (MTAS_DB_PATH, default data/mta-system.db), the submitted files
-# (SUBMISSIONS_DIR) and the logs belong on volumes
-VOLUME ["/mta-system/data", "/mta-system/submissions", "/mta-system/.logs"]
+# (SUBMISSIONS_DIR), the task PDFs of the projects (STUDENT_PROJECTS_DIR) and the logs
+# belong on volumes
+VOLUME ["/mta-system/data", "/mta-system/submissions", "/mta-system/student_projects", "/mta-system/.logs"]
 
 # Runs as root: the app starts and stops the service containers through /var/run/docker.sock
 EXPOSE 5151

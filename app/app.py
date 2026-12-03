@@ -18,10 +18,12 @@ from app.routers import (
     admin_downloads,
     admin_grading,
     admin_notifications,
+    admin_projects,
     admin_submissions,
     admin_surveys,
     api,
     downloads,
+    projects,
     public,
     submissions,
 )
@@ -121,7 +123,11 @@ async def lifespan(_app: FastAPI):
                 "Tasks and notifications were not checked: run the migrations"
             )
     settings = get_settings()
-    for folder in (settings.submissions_dir, settings.downloads_dir):
+    for folder in (
+        settings.submissions_dir,
+        settings.downloads_dir,
+        settings.student_projects_dir,
+    ):
         removed = remove_old_temp_files(folder)
         if removed:
             logger.info("Deleted %s temporary files of stopped uploads", removed)
@@ -167,8 +173,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         account.router,
         submissions.router,
         downloads.router,
+        projects.router,
         admin_databases.router,
         admin_downloads.router,
+        admin_projects.router,
         admin_notifications.router,
         admin_grading.router,
         admin_submissions.router,

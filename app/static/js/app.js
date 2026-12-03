@@ -316,7 +316,10 @@
 
   each("form", function (form) {
     form.addEventListener("submit", function (event) {
-      if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+      // a button can ask its own question (forms with several actions)
+      const button = event.submitter;
+      const question = (button && button.dataset.confirm) || form.dataset.confirm;
+      if (question && !window.confirm(question)) {
         event.preventDefault();
         return;
       }
@@ -324,8 +327,16 @@
         event.preventDefault();
         return;
       }
-      each("button[type=submit], button:not([type])", function (button) {
-        button.disabled = true;
+      // a disabled button is not sent: keep the name and value of the clicked one
+      if (button && button.name) {
+        const field = document.createElement("input");
+        field.type = "hidden";
+        field.name = button.name;
+        field.value = button.value;
+        form.appendChild(field);
+      }
+      each("button[type=submit], button:not([type])", function (item) {
+        item.disabled = true;
       }, form);
       each("[data-busy]", function (element) {
         element.hidden = false;
@@ -470,4 +481,17 @@
         .catch(function () {});
     }, STATUS_POLL_MS);
   }
+  // ----- a table row that opens a page (the links and buttons in it keep working) -----
+  each("tr[data-href]", function (row) {
+    row.addEventListener("click", function (event) {
+      if (event.target.closest("a, button, input, select, textarea, label, form")) return;
+      // selecting text does not open the page
+      if (window.getSelection && String(window.getSelection())) return;
+      if (event.ctrlKey || event.metaKey) {
+        window.open(row.dataset.href, "_blank", "noopener");
+      } else {
+        window.location.href = row.dataset.href;
+      }
+    });
+  });
 })();

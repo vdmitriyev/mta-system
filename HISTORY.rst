@@ -2,6 +2,17 @@
 History
 =======
 
+2.8.0 (2026-12-03)
+-------------------
+
+* New page **Projects**. Students apply for a project until the application deadline, see how the project is organised and its milestones, open their assigned task (PDF) and enter the link to their GitHub or GitLab repository (`github.com`, `gitlab.com`, `gitlab.<domain>`) until the submission deadline.
+* New admin page **Projects**: a pool of PDF tasks per project, assigning a task to one or more applicants, withdrawing a task with a required comment, adding late applicants and a CSV export.
+* The e-mail with the task has its own page, as the notifications: edit the text, send a test, then send each student an own e-mail with the PDF attached.
+* Admin menu: **Exercises**, **Submissions**, **Reviews** and **Bonus points** are now in the drop-down menu **Exercises**.
+* Switch the page on at **Visibility** → **Menu: Projects**.
+* New setting `STUDENT_PROJECTS_DIR` (default `student_projects/`), mapped in `compose.prod.yaml` and packed by `task prod:backup`.
+* Update: `task prod:app-recreate` (creates `student_projects/`), then `task prod:migrate` (new tables `projects` and `project_*`).
+
 2.7.8 (2026-11-30)
 -------------------
 

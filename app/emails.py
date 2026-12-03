@@ -33,12 +33,17 @@ def email_content(link: str, pin: str) -> str:
     return render_text("registration", link=link, pin=pin)
 
 
+# (file name, content, media type), e.g. ("task.pdf", b"%PDF...", "application/pdf")
+Attachment = tuple[str, bytes, str]
+
+
 def build_email(
     to_email: str,
     subject: str,
     content: str,
     sender: str | None,
     html: str | None = None,
+    attachments: list[Attachment] | None = None,
 ):
     """content: the plain text. html: optional second part (e-mail programs show it)"""
 
@@ -53,6 +58,14 @@ def build_email(
             f'<!doctype html><html><body style="font-family: sans-serif">{html}'
             "</body></html>",
             subtype="html",
+        )
+    for filename, data, media_type in attachments or ():
+        maintype, _, subtype = media_type.split(";")[0].strip().partition("/")
+        msg.add_attachment(
+            data,
+            maintype=maintype or "application",
+            subtype=subtype or "octet-stream",
+            filename=filename,
         )
     return msg
 
@@ -97,10 +110,13 @@ def send_email(
     content: str,
     settings: Settings,
     html: str | None = None,
+    attachments: list[Attachment] | None = None,
 ) -> bool:
     """Sends an e-mail through the SMTP server of the settings. Returns True if it was sent."""
 
-    msg = build_email(to_email, subject, content, settings.mail_default_sender, html)
+    msg = build_email(
+        to_email, subject, content, settings.mail_default_sender, html, attachments
+    )
     try:
         with connect(settings) as server:
             server.send_message(msg)
@@ -142,12 +158,22 @@ class Mailer:
             self.server = None
 
     def send(
-        self, to_email: str, subject: str, content: str, html: str | None = None
+        self,
+        to_email: str,
+        subject: str,
+        content: str,
+        html: str | None = None,
+        attachments: list[Attachment] | None = None,
     ) -> str | None:
         """Returns None if the e-mail was sent, else a short error text"""
 
         msg = build_email(
-            to_email, subject, content, self.settings.mail_default_sender, html
+            to_email,
+            subject,
+            content,
+            self.settings.mail_default_sender,
+            html,
+            attachments,
         )
         # a second try on a new connection: the server may have closed the old one
         for attempt in (1, 2):

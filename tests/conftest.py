@@ -43,6 +43,7 @@ def make_settings(tmp_path, **overrides) -> Settings:
     env["NGINX_BASIC_AUTH_DIR_ABSOLUTE"] = str(tmp_path / "htpasswd")
     env["SUBMISSIONS_DIR"] = str(tmp_path / "submissions")
     env["DOWNLOADS_DIR"] = str(tmp_path / "downloads")
+    env["STUDENT_PROJECTS_DIR"] = str(tmp_path / "student_projects")
     env.update(overrides)
     return Settings.from_env(env)
 

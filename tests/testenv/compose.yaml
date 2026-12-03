@@ -48,6 +48,7 @@ services:
     volumes:
       - app-data:/mta-system/data # own SQLite database
       - submissions:/mta-system/submissions # files that the users submit
+      - student-projects:/mta-system/student_projects # task PDFs of the projects
       - htpasswd:/mta-system/.htpasswd_nginx # logins for nginx (basic auth), as in production
       - /var/run/docker.sock:/var/run/docker.sock # starts the containers of the users
       - ${MTAS_HOST_DIR:-.}/.logs/testenv:/mta-system/.logs
@@ -217,6 +218,7 @@ networks:
 volumes:
   app-data:
   submissions:
+  student-projects:
   htpasswd:
   pg15volume-database:
   mariadb-data:

@@ -68,6 +68,7 @@ def db_backup(backup_dir: str, no_files: bool, keep: int | None):
         for folder, name in (
             (settings.submissions_dir, "submissions"),
             (settings.downloads_dir, "downloads"),
+            (settings.student_projects_dir, "student_projects"),
         ):
             try:
                 archive = pack_folder(folder, target_dir, name)

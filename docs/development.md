@@ -41,6 +41,7 @@ Then change the values in `envs/webapp-dev-local.env`:
 | `SUBMISSIONS_DIR` | Folder of the files that the users submit. Default: `submissions`. |
 | `SUBMISSION_MAX_FILE_MB`, `SUBMISSION_MAX_FILES` | Limit of one upload in MB (1 to 10, default 10) and files of a user per exercise (default 5). |
 | `DOWNLOADS_DIR` | Folder of the files on the admin page **Downloads**. Default: `data/downloads`. |
+| `STUDENT_PROJECTS_DIR` | Folder of the task PDFs on the admin page **Projects**. Default: `student_projects`. |
 | `BACKUP_KEEP` | Backups of each kind that `db-backup` keeps; it deletes the older ones. `0`: keeps all. Default: `14`. |
 | `MAIL_*` | SMTP server for the registration e-mail. The e-mails come from "modular teaching assistance system" (`MAIL_DEFAULT_SENDER`). Their subject starts with `[MTA-SYSTEM]`. |
 | `MAIL_SIGNATURE` | Last line of the e-mails for registration and notifications, after "Best regards,". Default: `Course Team`. |

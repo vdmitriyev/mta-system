@@ -1,0 +1,86 @@
+{% extends "admin/base.html" %}
+{% block title %}E-mail with the task · {{ project.code }}{% endblock %}
+{% block admin %}
+{{ ui.page_head("E-mail with the task", project.title ~ " · " ~ (recipients | length) ~ " student" ~ ("s" if recipients | length != 1 else "")) }}
+<p class="row">
+  <a class="btn sm" href="/mtas-admin/projects/{{ project.code }}#assignments-section">‹ Back to the project</a>
+  <a class="btn sm" href="/mtas-admin/notifications/emails">{{ ui.icon("mail") }} E-mail history</a>
+</p>
+
+<form method="post" action="/mtas-admin/projects/{{ project.code }}/email">
+  {{ ui.csrf(csrf_token) }}
+  {% for entry in recipients %}<input type="hidden" name="shown" value="{{ entry.row.itid }}">{% endfor %}
+  <div class="grid halves">
+    <section class="card">
+      <h2>Text</h2>
+      <div class="form">
+        <div class="field">
+          <label for="subject">Subject</label>
+          <div class="row nowrap">
+            <span class="muted small nowrap">{{ subject_prefix }}</span>
+            <input class="input" type="text" id="subject" name="subject" maxlength="200" value="{{ subject }}" placeholder="{{ default_subject }}">
+          </div>
+          <span class="hint">Empty: {{ default_subject }}</span>
+        </div>
+        <div class="field">
+          <label for="body">Text</label>
+          <textarea class="input" id="body" name="body" rows="16">{{ body }}</textarea>
+          <span class="hint">
+            The e-mail starts with “Dear student,” and ends with the signature. Markdown: **bold**, *italic*, lists with "- ".
+            Each student gets the own values of:
+            {% for placeholder, label in placeholders.items() %}<code>{{ placeholder }}</code> ({{ label }}){{ ", " if not loop.last else "." }}{% endfor %}
+          </span>
+        </div>
+        <div class="row">
+          <button type="submit" name="action" value="save" class="btn primary">Save</button>
+          {% if not is_default %}
+          <button type="submit" name="action" value="reset" class="btn" formnovalidate data-confirm="Use the default text again? Your changes are lost.">Default text</button>
+          {% else %}
+          <span class="muted small">This is the default text. It follows the project: title, milestones, deadline.</span>
+          {% endif %}
+        </div>
+        <p class="muted small">The text is saved for this project, so the next e-mails use it too.</p>
+      </div>
+    </section>
+
+    <section class="card stack">
+      <div>
+        <h2>Preview</h2>
+        <p class="muted small">As {{ recipients[0].user.email }} gets it, with the saved text. Save to see a change here.</p>
+        <p><strong>{{ subject_prefix }} {{ preview_subject }}</strong></p>
+        <div class="email-preview md">{{ preview_html | safe }}</div>
+        <p class="small">{{ ui.icon("download") }} Attachment: the PDF of the task of each student (for this student: <a href="/mtas-admin/projects/tasks/file/{{ recipients[0].task.itid }}" target="_blank" rel="noopener">{{ recipients[0].task.original_name }}</a>, {{ format_size(recipients[0].task.size_bytes) }}).</p>
+      </div>
+
+      <div>
+        <h3 class="email-step">1. Send a test e-mail <span class="muted small">(optional)</span></h3>
+        <button type="submit" name="action" value="test" class="btn">{{ ui.icon("mail") }} Send a test to me ({{ user.email }})</button>
+        <p class="muted small">The test is the e-mail of the first ticked student, with the PDF attached.</p>
+      </div>
+
+      <div>
+        <h3 class="email-step">2. Send to the students</h3>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th class="center">Send</th><th>E-mail</th><th>Task (attachment)</th><th>Before</th></tr></thead>
+            <tbody>
+              {% for entry in recipients %}
+              <tr>
+                <td class="center"><input type="checkbox" name="id" value="{{ entry.row.itid }}" checked aria-label="Send to {{ entry.user.email }}"></td>
+                <td>{{ entry.user.email }}</td>
+                <td>{{ entry.task.title }}<br><span class="muted small">{{ entry.task.original_name }}</span></td>
+                <td>{% if entry.row.email_status == "sent" %}<span class="badge success" title="{{ entry.row.emailed_at | local }}">sent</span>{% elif entry.row.email_status == "failed" %}<span class="badge danger" title="{{ entry.row.email_error or '' }}">failed</span>{% elif entry.row.email_status == "sending" %}<span class="badge warning">being sent</span>{% else %}<span class="badge">not sent</span>{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="row">
+          <button type="submit" name="action" value="send" class="btn primary" data-confirm="Send the e-mail with the task to the ticked students? Each student gets an own e-mail with the PDF.">{{ ui.icon("mail") }} Send to the ticked students</button>
+          <span class="muted small">The text is saved first.</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</form>
+{% endblock %}

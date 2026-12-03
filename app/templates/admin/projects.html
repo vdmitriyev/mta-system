@@ -1,0 +1,57 @@
+{% extends "admin/base.html" %}
+{% block title %}Projects</div>
+{% endblock %}
+{% block admin %}
+{{ ui.page_head("Projects", "Students apply for a project until the application deadline. You give them tasks from the pool of PDF files of the project. They enter the link to their GitLab or GitHub repository.") }}
+<div class="stack">
+<p class="row">
+  {% if enabled %}
+    <span class="badge success">on</span><span>The users see the page Projects.</span>
+  {% else %}
+    <span class="badge">off</span><span>The users do not see the page Projects yet.</span>
+  {% endif %}
+  <a class="btn sm" href="/mtas-admin/visibility">Change at Visibility (Menu: Projects)</a>
+</p>
+<div class="row">
+  <a class="btn primary" href="/mtas-admin/projects/edit">Add project</a>
+</div>
+<div class="card flush">
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Title</th>
+          <th>Application deadline</th>
+          <th>Submission deadline</th>
+          <th class="center">Visible</th>
+          <th class="num">Applicants</th>
+          <th class="num">Tasks assigned</th>
+          <th class="num">Repository links</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for project in items %}
+        {% set number = counts.get(project.itid, {}) %}
+        <tr class="row-link{% if not project.visible %} muted{% endif %}" data-href="/mtas-admin/projects/{{ project.code }}">
+          <td><a href="/mtas-admin/projects/{{ project.code }}">{{ project.code }}</a></td>
+          <td>{{ project.title }}</td>
+          <td class="nowrap">{{ project.application_deadline | local or "–" }}</td>
+          <td class="nowrap">{{ project.submission_deadline | local or "–" }}</td>
+          <td class="center">{{ ui.yes_no(project.visible) }}</td>
+          <td class="num">{{ number.get("applicants", 0) }}</td>
+          <td class="num">{{ number.get("assignments", 0) }}</td>
+          <td class="num">{{ number.get("links", 0) }}</td>
+          <td class="nowrap">
+            <a class="btn sm" href="/mtas-admin/projects/{{ project.code }}">Open</a>
+            <a class="btn sm" href="/mtas-admin/projects/edit?code={{ project.code }}">{{ ui.icon("edit") }} Edit</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if not items %}<div class="empty">No projects yet.</div>{% endif %}
+</div>
+{% endblock %}

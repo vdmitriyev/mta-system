@@ -517,3 +517,113 @@ class EmailBatchItem(Base):
     status = Column(String(10), nullable=False)
     error = Column(String(300))
     sent_at = Column(DateTime, server_default=func.now())
+
+
+class Projects(Base):
+    """A project of the course: students apply, then get a task from the pool"""
+
+    __tablename__ = "projects"
+
+    itid = Column(Integer, primary_key=True)
+    code = Column(String(20), nullable=False, unique=True)
+    title = Column(String(200), nullable=False)
+    # Markdown: how the project is organised
+    description = Column(Text)
+    application_deadline = Column(DateTime)
+    # after it, the students cannot change the repository link (empty: no deadline)
+    submission_deadline = Column(DateTime)
+    visible = Column(Boolean, default=False, nullable=False)
+    sort_order = Column(Integer, default=0, nullable=False)
+    # the e-mail with the task, as the admin edited it (empty: the default text)
+    email_subject = Column(String(200))
+    email_body = Column(Text)
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class ProjectMilestones(Base):
+    """An internal deadline of a project, for all participants"""
+
+    __tablename__ = "project_milestones"
+
+    itid = Column(Integer, primary_key=True)
+    project_id = Column(
+        Integer, ForeignKey("projects.itid"), nullable=False, index=True
+    )
+    title = Column(String(200), nullable=False)
+    due_at = Column(DateTime)
+    description = Column(Text)
+    sort_order = Column(Integer, default=0, nullable=False)
+
+
+class ProjectTasks(Base):
+    """A task of the pool of a project: a PDF file"""
+
+    __tablename__ = "project_tasks"
+
+    itid = Column(Integer, primary_key=True)
+    project_id = Column(
+        Integer, ForeignKey("projects.itid"), nullable=False, index=True
+    )
+    title = Column(String(200), nullable=False)
+    description = Column(Text)
+    original_name = Column(String(255), nullable=False)
+    stored_name = Column(String(255), nullable=False)
+    size_bytes = Column(Integer, nullable=False)
+    sha256 = Column(String(64), nullable=False)
+    content_type = Column(String(100), nullable=False)
+    # an archived task cannot be assigned any more
+    archived = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class ProjectApplications(Base):
+    """A user applied for a project (status applied or cancelled)"""
+
+    __tablename__ = "project_applications"
+    __table_args__ = (UniqueConstraint("project_id", "user_id"),)
+
+    itid = Column(Integer, primary_key=True)
+    project_id = Column(Integer, ForeignKey("projects.itid"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.itid"), nullable=False, index=True)
+    note = Column(Text)
+    status = Column(String(20), default="applied", nullable=False)
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class ProjectAssignments(Base):
+    """A task given to a user. Active while withdrawn_at is empty."""
+
+    __tablename__ = "project_assignments"
+
+    itid = Column(Integer, primary_key=True)
+    project_id = Column(
+        Integer, ForeignKey("projects.itid"), nullable=False, index=True
+    )
+    task_id = Column(Integer, ForeignKey("project_tasks.itid"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.itid"), nullable=False, index=True)
+    assigned_by = Column(Integer)
+    assigned_at = Column(DateTime, server_default=func.now())
+    withdrawn_at = Column(DateTime)
+    withdrawn_by = Column(Integer)
+    withdraw_comment = Column(Text)
+    emailed_at = Column(DateTime)
+    # sent, failed; empty: no e-mail yet
+    email_status = Column(String(10))
+    email_error = Column(String(300))
+
+
+class ProjectRepoLinks(Base):
+    """A repository link of an assignment. Each save adds a row; the newest is valid."""
+
+    __tablename__ = "project_repo_links"
+
+    itid = Column(Integer, primary_key=True)
+    assignment_id = Column(
+        Integer, ForeignKey("project_assignments.itid"), nullable=False, index=True
+    )
+    user_id = Column(Integer, ForeignKey("users.itid"), nullable=False)
+    url = Column(String(300), nullable=False)
+    created_at = Column(DateTime, server_default=func.now())

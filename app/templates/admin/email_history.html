@@ -34,9 +34,9 @@
         {% set sent, failed = counts.get(batch.itid, (0, 0)) %}
         <tr>
           <td class="nowrap" data-value="{{ batch.created_at }}">{{ batch.created_at | local }}</td>
-          <td>{% if batch.kind == "test" %}<span class="badge">test</span>{% else %}<span class="badge info">to the users</span>{% endif %}{% if batch.finished_at is none %} <span class="badge warning">being sent</span>{% endif %}</td>
+          <td>{% if batch.kind == "test" %}<span class="badge">test</span>{% elif batch.kind == "project" %}<span class="badge success">project</span>{% else %}<span class="badge info">to the users</span>{% endif %}{% if batch.finished_at is none %} <span class="badge warning">being sent</span>{% endif %}</td>
           <td data-value="{{ batch.subject }}"><a href="/mtas-admin/notifications/emails/{{ batch.itid }}">{{ batch.subject }}</a></td>
-          <td class="small">{% if batch.notification_id and titles.get(batch.notification_id) %}<a href="/mtas-admin/notifications/{{ batch.notification_id }}">{{ titles[batch.notification_id] }}</a>{% else %}<span class="muted">deleted</span>{% endif %}</td>
+          <td class="small">{% if batch.kind == "project" %}<a href="/mtas-admin/projects">Projects</a>{% elif batch.notification_id and titles.get(batch.notification_id) %}<a href="/mtas-admin/notifications/{{ batch.notification_id }}">{{ titles[batch.notification_id] }}</a>{% else %}<span class="muted">deleted</span>{% endif %}</td>
           <td class="num">{{ sent }}</td>
           <td class="num">{% if failed %}<span class="badge danger">{{ failed }}</span>{% else %}0{% endif %}</td>
           <td class="small">{{ admins.get(batch.created_by, "–") }}</td>

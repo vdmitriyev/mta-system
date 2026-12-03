@@ -4,9 +4,9 @@
 
 ## Users
 
-* **Students** register with their e-mail address and a course code. They see the logins of their services, start their services, import sample datasets, submit their reports (PDF, TXT, MD, DOCX), and read the reviews and bonus points of their exercises.
-* **Admins** manage the exercises and their deadlines, download the submitted files, give single students a later deadline, and write reviews and bonus points. They manage the databases, logins and containers of the users, prepare accounts, delete users, read the login history, choose the visible parts of the pages, and watch the server.
-
+* **Students** register with their e-mail address and a course code. They see the logins of their services, start their services, import sample datasets, submit their reports (PDF, TXT, MD, DOCX), take part in projects, and read the reviews and bonus points of their exercises.
+* **Admins** manage the exercises and their deadlines, download the submitted files, give single students a later deadline, run projects, and write reviews and bonus points. They manage the databases, logins and containers of the users, prepare accounts, delete users, read the login history, choose the visible parts of the pages, and watch the server.
+* **Projects**: students apply for a project until a deadline. The admins give each of them a task from a pool of PDF files and send it by e-mail. The students hand in the link to their GitHub or GitLab repository.
 
 ### Documentation
 
@@ -15,7 +15,7 @@ The documentation: https://vdmitriyev.github.io/mta-system/
 | Guide | Content |
 | --- | --- |
 | [docs/development.md](docs/development.md) | Install, settings, run the app, Docker for development, commands, API, tests |
-| [docs/deployment.md](docs/deployment.md) | Server, HTTPS certificate, pgAdmin 4 login, admin accounts, backups, submissions, downloads, admin log, login history, delete users, sqlmate, SurveyLite, versions of the services |
+| [docs/deployment.md](docs/deployment.md) | Server, HTTPS certificate, pgAdmin 4 login, admin accounts, backups, submissions, downloads, projects, admin log, login history, delete users, sqlmate, SurveyLite, versions of the services |
 | [HISTORY.rst](HISTORY.rst) | Changes of each version. Read it before you update a server. |
 
 ## Web UI

@@ -2,7 +2,7 @@
 {% block title %}E-mail{% endblock %}
 {% block admin %}
 <div class="notifications-admin">
-{{ ui.page_head(batch.subject, ("Test e-mail" if batch.kind == "test" else "E-mail to the users") ~ " · " ~ (batch.created_at | local) ~ (" · by " ~ admin_email if admin_email else "")) }}
+{{ ui.page_head(batch.subject, ({"test": "Test e-mail", "project": "Project e-mail"}.get(batch.kind, "E-mail to the users")) ~ " · " ~ (batch.created_at | local) ~ (" · by " ~ admin_email if admin_email else "")) }}
 <p class="row">
   <a class="btn sm" href="/mtas-admin/notifications/emails">‹ E-mail history</a>
   {% if notification %}<a class="btn sm" href="/mtas-admin/notifications/{{ notification.itid }}">Notification: {{ notification.title }}</a>{% else %}<span class="muted small">The notification was deleted.</span>{% endif %}

@@ -78,6 +78,13 @@ VISIBILITY_ITEMS = [
         default=False,
     ),
     VisibilityItem(
+        "projects",
+        MENU_CATEGORY,
+        "Menu entries",
+        "Projects (apply, tasks, repository links)",
+        default=False,
+    ),
+    VisibilityItem(
         "notifications",
         MENU_CATEGORY,
         "Account",

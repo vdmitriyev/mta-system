@@ -9,6 +9,7 @@ temp/
 logs/*
 data/*
 /submissions/
+/student_projects/
 /favicon/
 *-data/*
 data-*/*

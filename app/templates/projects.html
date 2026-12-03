@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Projects{% endblock %}
+{% macro deadline(label, value, left) %}
+<div class="kv-item">
+  <span class="muted small">{{ label }}</span>
+  {% if value %}
+  <strong>{{ value | local }}</strong>
+  <span class="badge {{ 'danger' if left == 'passed' else 'info' }}">{{ left }}</span>
+  {% else %}
+  <strong>none</strong>
+  {% endif %}
+</div>
+{% endmacro %}
+{% block content %}
+{{ ui.page_head("Projects", "Apply for a project until the application deadline. When you get a task, you find it here and by e-mail. Pay attention to what you should submit.") }}
+{% if not items %}
+  <div class="card empty">There are no projects yet.</div>
+{% endif %}
+{% for item in items %}
+{% set project = item.project %}
+{% set application = item.application %}
+{% set has_applied = application and application.status == applied %}
+{% set active = item.can_apply or has_applied or item.assignments or item.withdrawn %}
+<details class="item project"{% if active %} open{% endif %}>
+  <summary>
+    <span>{{ project.title }}</span>
+    <span class="row">
+      {% if item.progress == 3 %}
+        <span class="badge success">repository saved</span>
+      {% elif item.progress == 2 %}
+        <span class="badge warning">task assigned: enter the link</span>
+      {% elif item.progress == 1 %}
+        <span class="badge info">applied</span>
+      {% elif item.can_apply %}
+        <span class="badge">open for applications</span>
+      {% else %}
+        <span class="badge">closed</span>
+      {% endif %}
+    </span>
+  </summary>
+  <div class="body stack">
+    <ol class="progress-steps" aria-label="Your progress">
+      {% for label in ("Apply", "Get a task", "Enter the repository link") %}
+      <li class="{{ 'done' if loop.index <= item.progress else ('current' if loop.index == item.progress + 1 else '') }}">
+        <span class="step-number" aria-hidden="true">{{ "✓" if loop.index <= item.progress else loop.index }}</span>
+        <span>{{ label }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+
+    <div class="deadlines">
+      {{ deadline("Application deadline", project.application_deadline, item.apply_left) }}
+      {{ deadline("Submission deadline (repository link)", project.submission_deadline, item.submit_left) }}
+    </div>
+
+    {% if project.description %}
+    <section>
+      <h3>How the project is organised</h3>
+      <div class="md">{{ project.description | markdown }}</div>
+    </section>
+    {% endif %}
+
+    {% if item.milestones %}
+    <section>
+      <h3>Milestones</h3>
+      <ul class="milestones">
+        {% for entry in item.milestones %}
+        {% set milestone = entry.row %}
+        <li class="milestone {{ entry.state }}">
+          <span class="milestone-date nowrap">{{ milestone.due_at | local or "date follows" }}</span>
+          <span>
+            <strong>{{ milestone.title }}</strong>
+            {% if entry.state == "next" %}<span class="badge info">next · {{ entry.left }}</span>{% elif entry.state == "past" %}<span class="badge">done</span>{% endif %}
+            {% if milestone.description %}<br><span class="small">{{ milestone.description | markdown_inline }}</span>{% endif %}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+
+    {% for entry in item.assignments %}
+    {% set row = entry.row %}
+    <div class="grid halves" id="task-{{ row.itid }}">
+      <section class="card task-card" aria-labelledby="task-title-{{ row.itid }}">
+        <div class="card-head">
+          <h3 id="task-title-{{ row.itid }}">Your task</h3>
+          <span class="muted small">assigned {{ row.assigned_at | local }}</span>
+        </div>
+        <p><strong>{{ entry.task.title }}</strong></p>
+        {% if entry.task.description %}<div class="md">{{ entry.task.description | markdown }}</div>{% endif %}
+        <p><a class="btn primary" href="/projects/assignment/{{ row.itid }}/task.pdf" target="_blank" rel="noopener">{{ ui.icon("download") }} Open the task (PDF)</a></p>
+      </section>
+
+      <section class="card submission-card {{ 'done' if entry.link else 'open' }}" aria-labelledby="submission-title-{{ row.itid }}">
+        <div class="card-head">
+          <h3 id="submission-title-{{ row.itid }}">Your submission</h3>
+          {% if entry.link %}<span class="badge success">submitted</span>{% elif item.can_submit %}<span class="badge warning">not submitted yet</span>{% else %}<span class="badge danger">not submitted</span>{% endif %}
+        </div>
+        <p class="small">
+          {% if project.submission_deadline %}
+          Deadline: <strong>{{ project.submission_deadline | local }}</strong>
+          <span class="badge {{ 'danger' if item.submit_left == 'passed' else 'info' }}">{{ item.submit_left }}</span>
+          {% else %}
+          There is no deadline for the link.
+          {% endif %}
+        </p>
+        {% if entry.link %}
+        <p class="row">
+          <a href="{{ entry.link.url }}" target="_blank" rel="noopener noreferrer">{{ entry.link.url }} {{ ui.icon("external") }}</a>
+          {{ ui.copy_button(entry.link.url) }}
+        </p>
+        <p class="muted small">Saved {{ entry.link.created_at | local }}.</p>
+        {% endif %}
+        {% if item.can_submit %}
+        <form class="form" method="post" action="/projects/assignment/{{ row.itid }}/repo">
+          {{ ui.csrf(csrf_token) }}
+          <div class="field">
+            <label for="url-{{ row.itid }}">{{ "Change the link to your repository" if entry.link else "Link to your repository" }}</label>
+            <input class="input" type="url" id="url-{{ row.itid }}" name="url" value="{{ entry.draft or (entry.link.url if entry.link else '') }}" placeholder="https://github.com/name/repository" maxlength="300" required{% if entry.draft %} aria-invalid="true" autofocus{% endif %}>
+            <span class="hint">GitHub (github.com) or GitLab (gitlab.com or gitlab.&lt;domain&gt;, e.g. https://gitlab.uni-example.de/name/repository). Give the instructors access to the repository.</span>
+          </div>
+          <div class="row">
+            <button type="submit" class="btn primary">{{ "Save the new link" if entry.link else "Submit the link" }}</button>
+          </div>
+        </form>
+        {% else %}
+        <p class="muted">The submission deadline has passed. You can no longer change the link.</p>
+        {% endif %}
+      </section>
+    </div>
+    {% endfor %}
+
+    {% if not item.assignments %}
+      {% if has_applied %}
+      <div class="alert success" role="status">
+        You applied on {{ application.updated_at | local }}.{% if application.note %} Your note: <em>{{ application.note }}</em>.{% endif %}
+        The instructors assign the tasks. You get an e-mail when you have a task.
+      </div>
+      {% if item.can_apply %}
+      <form method="post" action="/projects/{{ project.code }}/cancel" class="inline-form" data-confirm="Cancel your application for {{ project.title }}?">
+        {{ ui.csrf(csrf_token) }}
+        <button type="submit" class="btn danger">Cancel the application</button>
+      </form>
+      {% endif %}
+      {% elif item.can_apply %}
+      <form class="form" method="post" action="/projects/{{ project.code }}/apply">
+        {{ ui.csrf(csrf_token) }}
+        <div class="field">
+          <label for="note-{{ project.code }}">Note (optional)</label>
+          <textarea class="input" id="note-{{ project.code }}" name="note" maxlength="1000" rows="3">{{ application.note if application and application.note else "" }}</textarea>
+          <span class="hint">For example your motivation, your wishes for a team or for a topic.</span>
+        </div>
+        <div class="row">
+          <button type="submit" class="btn primary">Apply for the project</button>
+        </div>
+      </form>
+      {% else %}
+      <p class="muted">The application deadline has passed. Ask your instructor if you still want to take part.</p>
+      {% endif %}
+    {% endif %}
+
+    {% for entry in item.withdrawn %}
+    <div class="alert warning" role="status">
+      The task “{{ entry.task.title }}” was withdrawn on {{ entry.row.withdrawn_at | local }}. Reason: {{ entry.row.withdraw_comment }}
+    </div>
+    {% endfor %}
+  </div>
+</details>
+{% endfor %}
+{% endblock %}
