@@ -2,6 +2,11 @@
 History
 =======
 
+2.8.2 (2026-12-04)
+-------------------
+
+* Main menu: icons (Bootstrap Icons 1.13.2, MIT license), served by the app from `app/static/bootstrap-icons/`.
+
 2.8.1 (2026-12-04)
 -------------------
 

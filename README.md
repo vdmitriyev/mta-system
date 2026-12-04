@@ -132,4 +132,5 @@ After `prod:app-recreate` or `dev:app-recreate`, the app needs a few seconds to 
 ## License
 
 * Source code: MIT
+* Icons of the menu: [Bootstrap Icons](https://icons.getbootstrap.com/), MIT, copyright The Bootstrap Authors (https://github.com/twbs/icons/blob/main/LICENSE)
 * Datasets: see the license in each import module or dataset

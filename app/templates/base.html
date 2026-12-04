@@ -5,13 +5,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %}{% if self.title() %} · {% endif %}{{ course_name or "mta-system" }}</title>
+  <link rel="stylesheet" href="{{ static_url("bootstrap-icons/bootstrap-icons.min.css") }}">
   <link rel="stylesheet" href="{{ static_url("css/app.css") }}">
   <script src="{{ static_url("js/theme.js") }}"></script>
   <script src="{{ static_url("js/app.js") }}" defer></script>
 </head>
 <body>
-  {% macro nav_link(href, label) -%}
-  <a href="{{ href }}"{% if path == href or (href != "/" and path.startswith(href)) %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% macro nav_link(href, label, icon) -%}
+  <a href="{{ href }}"{% if path == href or (href != "/" and path.startswith(href)) %} aria-current="page"{% endif %}><i class="bi bi-{{ icon }}" aria-hidden="true"></i>{{ label }}</a>
   {%- endmacro %}
 
   <header class="site-header">
@@ -23,14 +24,14 @@
       <button type="button" class="nav-toggle" data-nav-toggle aria-controls="main-nav" aria-expanded="false">Menu</button>
       <nav class="nav" id="main-nav" aria-label="Main">
         {% if user %}
-          {{ nav_link("/services", "Services") }}
-          {% if visibility.get("downloads") %}{{ nav_link("/downloads", "Downloads") }}{% endif %}
-          {% if visibility.get("submissions") %}{{ nav_link("/submissions", "Submissions") }}{% endif %}
-          {% if visibility.get("projects") %}{{ nav_link("/projects", "Projects") }}{% endif %}
-          {% if visibility.get("reviews") %}{{ nav_link("/reviews", "Reviews") }}{% endif %}
-          {% if visibility.get("bonus") %}{{ nav_link("/bonus", "Bonus points") }}{% endif %}
+          {{ nav_link("/services", "Services", "hdd-stack") }}
+          {% if visibility.get("downloads") %}{{ nav_link("/downloads", "Downloads", "download") }}{% endif %}
+          {% if visibility.get("submissions") %}{{ nav_link("/submissions", "Submissions", "cloud-arrow-up") }}{% endif %}
+          {% if visibility.get("projects") %}{{ nav_link("/projects", "Projects", "kanban") }}{% endif %}
+          {% if visibility.get("reviews") %}{{ nav_link("/reviews", "Reviews", "clipboard-check") }}{% endif %}
+          {% if visibility.get("bonus") %}{{ nav_link("/bonus", "Bonus points", "award") }}{% endif %}
         {% endif %}
-        {{ nav_link("/about", "About") }}
+        {{ nav_link("/about", "About", "info-circle") }}
         <span class="spacer"></span>
         <button type="button" class="theme-toggle" data-theme-toggle hidden aria-label="Switch the theme">
           <svg class="icon theme-icon-sun" aria-hidden="true"><use href="{{ static_url("img/icons.svg") }}#sun"></use></svg>
@@ -44,14 +45,14 @@
             </span>
             <span class="nav-icon-label">Account</span>
           </a>
-          {% if is_admin %}{{ nav_link("/mtas-admin/", "Admin") }}{% endif %}
+          {% if is_admin %}{{ nav_link("/mtas-admin/", "Admin", "shield-lock") }}{% endif %}
           <form method="post" action="/logout">
             {{ ui.csrf(csrf_token) }}
-            <button type="submit" title="Log out {{ user.email }}">Log out</button>
+            <button type="submit" title="Log out {{ user.email }}"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Log out</button>
           </form>
         {% else %}
-          {{ nav_link("/register", "Register") }}
-          {{ nav_link("/login", "Log in") }}
+          {{ nav_link("/register", "Register", "person-plus") }}
+          {{ nav_link("/login", "Log in", "box-arrow-in-right") }}
         {% endif %}
       </nav>
     </div>

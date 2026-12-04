@@ -256,6 +256,13 @@ pre {
   color: var(--text);
 }
 
+/* Bootstrap Icons (app/static/bootstrap-icons) in front of the menu entries */
+.nav .bi {
+  margin-right: 0.4rem;
+  font-size: 1.05em;
+  vertical-align: -0.1em;
+}
+
 .nav a[aria-current="page"] {
   background: var(--primary-soft);
   color: var(--primary);

@@ -29,6 +29,17 @@ def test_pages_have_security_headers(client):
     assert "default-src 'self'" in headers["content-security-policy"]
 
 
+def test_menu_icons_are_files_of_the_app(client):
+    text = client.get("/").text
+    assert 'href="/static/bootstrap-icons/bootstrap-icons.min.css?v=' in text
+    assert "cdn.jsdelivr.net" not in text
+    assert '<i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>Log in' in text
+    css = client.get("/static/bootstrap-icons/bootstrap-icons.min.css")
+    assert css.status_code == 200 and "Licensed under MIT" in css.text
+    font = client.get("/static/bootstrap-icons/fonts/bootstrap-icons.woff2")
+    assert font.status_code == 200
+
+
 def test_pages_have_no_inline_styles_or_scripts(client):
     """The Content-Security-Policy blocks them"""
 
