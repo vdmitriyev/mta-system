@@ -266,6 +266,12 @@ def test_after_deadline_no_upload_and_no_delete(student_client, db, exercise, fo
     text = page_text(student_client)
     assert "The deadline has passed" in text
     assert 'action="/submissions/EX01/upload"' not in text
+    assert '<span class="badge danger">passed</span>' in text
+
+
+def test_deadline_shows_the_time_left(student_client, exercise):
+    text = page_text(student_client)
+    assert "6 days left" in text or "7 days left" in text
 
 
 def test_extension_opens_the_upload_again(student_client, db, exercise, student):

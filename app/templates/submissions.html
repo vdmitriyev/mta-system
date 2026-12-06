@@ -28,6 +28,7 @@
     <p>
       {% if item.deadline %}
         Deadline: <strong>{{ item.deadline | local }}</strong>
+        <span class="badge {{ 'danger' if item.left == 'passed' else 'info' }}">{{ item.left }}</span>
         {% if item.extended %}<span class="badge warning">your personal deadline</span>{% endif %}
       {% else %}
         There is no deadline.
@@ -36,7 +37,8 @@
 
     {% if item.files %}
     <div class="table-wrap">
-      <table class="table">
+      <table class="table files-table">
+        <colgroup><col><col class="col-size"><col class="col-uploaded"><col class="col-action"></colgroup>
         <thead><tr><th>Upload</th><th class="num">Size</th><th>Uploaded</th><th></th></tr></thead>
         <tbody>
           {% for file in item.files %}

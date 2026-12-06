@@ -2,6 +2,12 @@
 History
 =======
 
+2.8.3 (2026-12-06)
+-------------------
+
+* Page **Submissions**: the file tables of all exercises have the same column widths, so the columns **Size**, **Uploaded** and the button **Delete** line up from one exercise to the next.
+* Page **Submissions**: the deadline shows how much time is left, for example "3 days left", as on the page **Projects**. After the deadline it shows "passed".
+
 2.8.2 (2026-12-04)
 -------------------
 

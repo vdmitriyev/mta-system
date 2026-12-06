@@ -3,7 +3,7 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import FileResponse
 
-from app import submissions, surveys
+from app import projects, submissions, surveys
 from app.config import get_settings
 from app.models import Exercises, Users
 from app.security import csrf_protect
@@ -53,6 +53,7 @@ def submissions_page(page: Page = Depends(), user: Users = Depends(require_user)
                 "deadline": deadline,
                 "extended": deadline != exercise.submission_deadline,
                 "open": submissions.is_open(deadline),
+                "left": projects.time_left(deadline),
                 "blocked": blocked.get(exercise.itid),
                 "files": submissions.active_submissions(
                     page.db, user.itid, exercise.itid

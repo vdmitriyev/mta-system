@@ -418,6 +418,33 @@ main {
   width: 5.5rem;
 }
 
+/* Submissions: the same column widths in every exercise, so the columns line up */
+.files-table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 32rem;
+}
+
+.files-table .col-size {
+  width: 6.5rem;
+}
+
+.files-table .col-uploaded {
+  width: 11rem;
+}
+
+.files-table .col-action {
+  width: 7.5rem;
+}
+
+.files-table td:first-child {
+  overflow-wrap: anywhere;
+}
+
+.files-table td:nth-child(3) {
+  white-space: nowrap;
+}
+
 /* Visibility: always two columns, one on small screens */
 .grid.two.visibility-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
