@@ -2,6 +2,13 @@
 History
 =======
 
+2.8.4 (2026-12-06)
+-------------------
+
+* Page **Projects**: each project has the new headers **Overview** (progress and deadlines) and **Application** (the form to apply, or the status of the application), in the same style as **Milestones**.
+* Page **Projects**: the progress has 4 steps: **Apply**, **Get a task**, **Solve the tasks**, **Submit report and repository link**.
+* Page **Projects**: the field **Note (optional)** is now **Application note (optional)** and is 2 lines high.
+
 2.8.3 (2026-12-06)
 -------------------
 

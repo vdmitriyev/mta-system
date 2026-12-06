@@ -25,7 +25,7 @@
   <summary>
     <span>{{ project.title }}</span>
     <span class="row">
-      {% if item.progress == 3 %}
+      {% if item.progress == 4 %}
         <span class="badge success">repository saved</span>
       {% elif item.progress == 2 %}
         <span class="badge warning">task assigned: enter the link</span>
@@ -39,19 +39,21 @@
     </span>
   </summary>
   <div class="body stack">
-    <ol class="progress-steps" aria-label="Your progress">
-      {% for label in ("Apply", "Get a task", "Enter the repository link") %}
-      <li class="{{ 'done' if loop.index <= item.progress else ('current' if loop.index == item.progress + 1 else '') }}">
-        <span class="step-number" aria-hidden="true">{{ "✓" if loop.index <= item.progress else loop.index }}</span>
-        <span>{{ label }}</span>
-      </li>
-      {% endfor %}
-    </ol>
-
-    <div class="deadlines">
-      {{ deadline("Application deadline", project.application_deadline, item.apply_left) }}
-      {{ deadline("Submission deadline (repository link)", project.submission_deadline, item.submit_left) }}
-    </div>
+    <section>
+      <h3>Overview</h3>
+      <ol class="progress-steps" aria-label="Your progress">
+        {% for label in ("Apply", "Get a task", "Solve the tasks", "Submit report and repository link") %}
+        <li class="{{ 'done' if loop.index <= item.progress else ('current' if loop.index == item.progress + 1 else '') }}">
+          <span class="step-number" aria-hidden="true">{{ "✓" if loop.index <= item.progress else loop.index }}</span>
+          <span>{{ label }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      <div class="deadlines">
+        {{ deadline("Application deadline", project.application_deadline, item.apply_left) }}
+        {{ deadline("Submission deadline (repository link)", project.submission_deadline, item.submit_left) }}
+      </div>
+    </section>
 
     {% if project.description %}
     <section>
@@ -133,6 +135,8 @@
     {% endfor %}
 
     {% if not item.assignments %}
+    <section>
+      <h3>Application</h3>
       {% if has_applied %}
       <div class="alert success" role="status">
         You applied on {{ application.updated_at | local }}.{% if application.note %} Your note: <em>{{ application.note }}</em>.{% endif %}
@@ -148,8 +152,8 @@
       <form class="form" method="post" action="/projects/{{ project.code }}/apply">
         {{ ui.csrf(csrf_token) }}
         <div class="field">
-          <label for="note-{{ project.code }}">Note (optional)</label>
-          <textarea class="input" id="note-{{ project.code }}" name="note" maxlength="1000" rows="3">{{ application.note if application and application.note else "" }}</textarea>
+          <label for="note-{{ project.code }}">Application note (optional)</label>
+          <textarea class="input compact" id="note-{{ project.code }}" name="note" maxlength="1000" rows="2">{{ application.note if application and application.note else "" }}</textarea>
           <span class="hint">For example your motivation, your wishes for a team or for a topic.</span>
         </div>
         <div class="row">
@@ -159,6 +163,7 @@
       {% else %}
       <p class="muted">The application deadline has passed. Ask your instructor if you still want to take part.</p>
       {% endif %}
+    </section>
     {% endif %}
 
     {% for entry in item.withdrawn %}

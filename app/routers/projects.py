@@ -33,10 +33,10 @@ def milestone_rows(rows: list, now) -> list:
 
 
 def progress(application, assignments: list, applied: str) -> int:
-    """Steps done: 1 applied, 2 task assigned, 3 repository link saved"""
+    """Steps done: 1 applied, 2 task assigned, 4 link saved (3 is solving the tasks)"""
 
     if assignments:
-        return 3 if all(entry["link"] for entry in assignments) else 2
+        return 4 if all(entry["link"] for entry in assignments) else 2
     return 1 if application is not None and application.status == applied else 0
 
 
