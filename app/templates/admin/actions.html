@@ -1,12 +1,15 @@
 {% extends "admin/base.html" %}
 {% block title %}Admin actions{% endblock %}
 {% block admin %}
-{{ ui.page_head("Admin actions", "The newest 300 changes of the admins: reviews, bonus points, deadlines, deleted files, exercises, downloads and settings. The IDs of the admin and of the user are the user IDs on the page Users.") }}
+{{ ui.page_head("Admin actions", "The changes of the admins, newest first: reviews, bonus points, deadlines, deleted files, exercises, downloads and settings. The IDs of the admin and of the user are the user IDs on the page Users. The filter searches the current page only.") }}
 {% if filter_user_id is not none %}
 <p class="row">
   <span>Only user_id <strong>{{ filter_user_id }}</strong>.</span>
   <a href="/mtas-admin/actions">Show all users</a>
 </p>
+{% endif %}
+{% if pages > 1 %}
+{{ ui.prev_next(neighbours, "Page %d of %d · entries %d–%d" % (page_number, pages, first_entry, first_entry + entries | length - 1), "Pages of the admin actions") }}
 {% endif %}
 {{ ui.table_filter("actions-table", entries | length) }}
 <div class="card flush">
@@ -41,4 +44,7 @@
   </div>
   {% endif %}
 </div>
+{% if pages > 1 %}
+{{ ui.prev_next(neighbours, "Page %d of %d" % (page_number, pages), "Pages of the admin actions") }}
+{% endif %}
 {% endblock %}

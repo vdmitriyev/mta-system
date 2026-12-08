@@ -52,13 +52,14 @@
     <div class="table-wrap">
       <table class="table" id="applicants">
         <thead>
-          <tr><th data-sort>E-mail</th><th data-sort>Status</th><th>Note</th><th data-sort>Applied</th><th>Current task</th><th></th></tr>
+          <tr><th data-sort="number">ID</th><th data-sort>E-mail</th><th data-sort>Status</th><th>Note</th><th data-sort>Applied</th><th>Current task</th><th></th></tr>
         </thead>
         <tbody>
           {% for application, student in applicants %}
           {% set tasks_of = active_of.get(student.itid, []) %}
           {% set is_applied = application.status == applied %}
           <tr class="{{ 'needs-task' if is_applied and not tasks_of else '' }}{{ ' muted' if not is_applied else '' }}">
+            <td>{{ student.itid }}</td>
             <td>{{ student.email }}</td>
             <td>{% if is_applied %}<span class="badge info">applied</span>{% else %}<span class="badge">cancelled</span>{% endif %}</td>
             <td class="small">{{ application.note or "" }}</td>

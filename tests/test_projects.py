@@ -659,6 +659,7 @@ def test_detail_page_lists_waiting_applicants_first(
     page = client.get("/mtas-admin/projects/PRJ").text
     table = page[page.index('id="applicants"') :]
     assert table.index("wanda.waiting@") < table.index(STUDENT_EMAIL)
+    assert f"<td>{waiting.itid}</td>\n            <td>wanda.waiting@" in table
     assert "1 waiting" in page
     assert "Waiting for a task" in page
 

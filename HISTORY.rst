@@ -2,6 +2,12 @@
 History
 =======
 
+2.8.5 (2026-12-08)
+-------------------
+
+* Admin page **Admin actions**: all entries can now be seen, 100 per page, newest first. The links **Previous** (newer) and **Next** (older) and the text "Page 2 of 5 · entries 101–200" are above and below the table. The filter searches the current page only.
+* Admin page **Projects** → a project → **Applicants**: the new first column **ID** shows the user ID, as on the page **Users**.
+
 2.8.4 (2026-12-06)
 -------------------
 

@@ -3,14 +3,21 @@
 import logging
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlencode
 
 import psutil
 import requests
-from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app import config, notifications, provisioning
-from app.admin_log import ACTION_LABELS, log_action, recent_actions, versions
+from app.admin_log import (
+    ACTION_LABELS,
+    ACTIONS_PER_PAGE,
+    log_action,
+    recent_actions,
+    versions,
+)
 from app.config import get_settings
 from app.models import SERVICE_MODELS, Users
 from app.security import csrf_protect, random_string
@@ -323,14 +330,32 @@ def logins_page(page: Page = Depends(), user_id: int | None = None):
 
 
 @router.get("/actions")
-def actions_page(page: Page = Depends(), user_id: int | None = None):
-    """What the admins changed: the newest entries, of all users or of one user"""
+def actions_page(
+    page: Page = Depends(),
+    user_id: int | None = None,
+    number: int = Query(1, alias="page"),
+):
+    """What the admins changed, newest first, page by page: of all users or of one user"""
+
+    entries, number, pages = recent_actions(page.db, number, user_id)
+
+    def link(target: int) -> str | None:
+        if not 1 <= target <= pages:
+            return None
+        query = {"user_id": user_id} if user_id is not None else {}
+        if target > 1:
+            query["page"] = target
+        return "/mtas-admin/actions" + (f"?{urlencode(query)}" if query else "")
 
     return page.render(
         "admin/actions.html",
-        entries=recent_actions(page.db, user_id=user_id),
+        entries=entries,
         labels=ACTION_LABELS,
         filter_user_id=user_id,
+        page_number=number,
+        pages=pages,
+        first_entry=(number - 1) * ACTIONS_PER_PAGE + 1,
+        neighbours={"previous": link(number - 1), "next": link(number + 1)},
     )
 
 

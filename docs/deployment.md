@@ -182,7 +182,7 @@ Students apply for a project. The admin gives them tasks from a pool of PDF file
 
 ### Admin actions
 
-The admin page **Logs → Admin actions** lists the newest 300 changes of the admins: reviews, bonus points, personal deadlines, deleted files, exercises, downloads, accounts and containers of the services, surveys, visibility and services creation. A click on a user ID shows only the changes for this user.
+The admin page **Logs → Admin actions** lists the changes of the admins, newest first, 100 per page: reviews, bonus points, personal deadlines, deleted files, exercises, downloads, accounts and containers of the services, surveys, visibility and services creation. A click on a user ID shows only the changes for this user.
 
 ### Notifications
 

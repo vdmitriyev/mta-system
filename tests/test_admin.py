@@ -939,6 +939,32 @@ def test_admin_log_lists_the_changes(admin_client, db, admin, student):
     assert "Visibility changed" not in only and "Review saved" in only
 
 
+def test_admin_log_shows_older_entries_on_more_pages(admin_client, db, admin, student):
+    db.add_all(
+        AdminActions(admin_id=admin.itid, action="bonus", details=f"entry {n}.")
+        for n in range(1, 251)
+    )
+    db.add(AdminActions(admin_id=admin.itid, action="review", user_id=student.itid))
+    db.commit()
+
+    first = admin_client.get("/mtas-admin/actions").text
+    assert "Page 1 of 3 · entries 1–100" in first
+    assert "entry 250." in first and "entry 152." in first
+    assert "entry 151." not in first
+    assert 'href="/mtas-admin/actions?page=2" rel="next"' in first
+
+    second = admin_client.get("/mtas-admin/actions?page=2").text
+    assert "entry 151." in second and "entry 52." in second
+    assert 'href="/mtas-admin/actions" rel="prev"' in second
+    assert 'href="/mtas-admin/actions?page=3" rel="next"' in second
+
+    last = admin_client.get("/mtas-admin/actions?page=99").text
+    assert "Page 3 of 3 · entries 201–251" in last and "entry 1." in last
+
+    only = admin_client.get(f"/mtas-admin/actions?user_id={student.itid}").text
+    assert "Review saved" in only and "Page 1 of" not in only
+
+
 def test_migration_turns_the_admin_email_into_the_id(settings):
     from alembic import command
     from sqlalchemy import text

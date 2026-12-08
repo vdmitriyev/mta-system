@@ -82,8 +82,27 @@ def versions(*services: str) -> str:
     return ", ".join(image for service in services for image in images.get(service, []))
 
 
-def recent_actions(db: Session, limit: int = 300, user_id: int | None = None) -> list:
+ACTIONS_PER_PAGE = 100
+
+
+def recent_actions(
+    db: Session,
+    page: int = 1,
+    user_id: int | None = None,
+    per_page: int = ACTIONS_PER_PAGE,
+) -> tuple[list, int, int]:
+    """One page of the log, newest first: (entries, page, number of pages).
+    A page after the last one gives the last page."""
+
     query = db.query(AdminActions)
     if user_id is not None:
         query = query.filter(AdminActions.user_id == user_id)
-    return query.order_by(AdminActions.itid.desc()).limit(limit).all()
+    pages = max(1, -(-query.count() // per_page))
+    page = min(max(page, 1), pages)
+    entries = (
+        query.order_by(AdminActions.itid.desc())
+        .offset((page - 1) * per_page)
+        .limit(per_page)
+        .all()
+    )
+    return entries, page, pages
