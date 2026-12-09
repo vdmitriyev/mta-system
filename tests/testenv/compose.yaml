@@ -20,6 +20,13 @@ services:
       TARGET_SERVER: production
       SESSION_COOKIE_SECURE: "false" # the test copy has no HTTPS
       TZ: Europe/Berlin
+      # production refuses the values of samples/: own ones, sandbox only
+      SECRET_KEY: testenv-session-secret-sandbox-only-0123456789
+      HASH_KEY_HIDDEN: testenv-hash-key-hidden
+      HASH_KEY_LINKS: testenv-hash-key-links
+      COURSE_SECURITY_CODE: TESTENV
+      POSTGRESQL_DEMO_PASSWORD: testenv-demo
+      POSTGRESQL_DEMO_USER_READONLY_PASSWORD: testenv-demo-ro
       POSTGRESQL_DB_HOST: database
       POSTGRESQL_DB_HOST_PORT: "5432"
       POSTGRESQL_ADMIN_USER: postgres

@@ -7,16 +7,20 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request
 
 from app.captcha import generate_captcha
 from app.config import get_settings
+from app.models import Users
 from app.security import AttemptLimiter, csrf_protect, make_hash, verify_hash
 from app.service_settings import DEPRECATED_SERVICES
 from app.tasks import enqueue, get_task
 from app.users import (
+    account_login_block,
     email_hash,
     find_user_by_hash,
     is_email_in_allowed_fqdn_list,
+    needs_login_alert,
     pin_hash,
     record_login,
     register_user_task,
+    send_login_alert,
     validate_credentials,
 )
 from app.web import Page, flash, login_user, logout_user, redirect
@@ -209,37 +213,50 @@ def register_status(task_id: str, page: Page = Depends()):
     return page.render("register_status.html", task=task)
 
 
+def _client(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
 def _login_key(request: Request, email: str) -> str:
-    client = request.client.host if request.client else "unknown"
-    return f"{client}|{email}"
-
-
-def _known_user_id(page: Page, u_hash: str) -> int | None:
-    user = find_user_by_hash(page.db, u_hash)
-    return user.itid if user else None
+    return f"{_client(request)}|{email}"
 
 
 def _login(
     page: Page,
+    background_tasks: BackgroundTasks,
     u_hash: str,
     p_hash: str,
     limiter_key: str,
     method: str,
     email: str = "",
 ):
-    if login_limiter.is_blocked(limiter_key):
-        record_login(page.db, _known_user_id(page, u_hash), method, "blocked")
+    known = find_user_by_hash(page.db, u_hash)
+
+    def finish(result: str, user: Users | None) -> None:
+        # the e-mail goes out after the response: a slow SMTP server does not delay it
+        if needs_login_alert(page.db, user, result):
+            background_tasks.add_task(
+                send_login_alert, user.email, method, result, _client(page.request)
+            )
+        record_login(page.db, user.itid if user else None, method, result)
+
+    # per client (also for unknown e-mails) and per account (all clients together)
+    wait = account_login_block(page.db, known.itid if known else None)
+    if wait is None and login_limiter.is_blocked(limiter_key):
+        wait = "15 minutes"
+    if wait is not None:
+        finish("blocked", known)
         return page.render(
             "login.html",
             status_code=429,
             email=email,
-            error="Too many failed logins. Wait 15 minutes and try again.",
+            error=f"Too many failed logins. Wait {wait} and try again.",
         )
 
     user = validate_credentials(page.db, u_hash, p_hash)
     if user is None:
         login_limiter.add_failure(limiter_key)
-        record_login(page.db, _known_user_id(page, u_hash), method, "failed")
+        finish("failed", known)
         return page.render(
             "login.html",
             status_code=401,
@@ -249,27 +266,45 @@ def _login(
 
     login_limiter.reset(limiter_key)
     login_user(page.request, user)
-    record_login(page.db, user.itid, method, "success")
+    finish("success", user)
     logger.info("User %s logged in", user.itid)
     return redirect("/services")
 
 
 @router.get("/login")
-def login_form(page: Page = Depends(), uHash: str = None, pHash: str = None):
+def login_form(
+    background_tasks: BackgroundTasks,
+    page: Page = Depends(),
+    uHash: str = None,
+    pHash: str = None,
+):
     """Shows the login form. The link in the registration e-mail logs in directly."""
 
     if uHash and pHash:
-        return _login(page, uHash, pHash, _login_key(page.request, uHash), "link")
+        return _login(
+            page,
+            background_tasks,
+            uHash,
+            pHash,
+            _login_key(page.request, uHash),
+            "link",
+        )
     if page.user is not None:
         return redirect("/services")
     return page.render("login.html", email="", error=None)
 
 
 @router.post("/login", dependencies=[Depends(csrf_protect)])
-def login(page: Page = Depends(), email: str = Form(""), pin: str = Form("")):
+def login(
+    background_tasks: BackgroundTasks,
+    page: Page = Depends(),
+    email: str = Form(""),
+    pin: str = Form(""),
+):
     email = email.strip().lower()
     return _login(
         page,
+        background_tasks,
         email_hash(email),
         pin_hash(pin.strip()),
         _login_key(page.request, email),

@@ -9,7 +9,12 @@ from app.cli import cli
 from app.database import backup_sqlite
 from app.models import BackgroundTask, LoginHistory, Users
 from app.tasks import enqueue, run_task
-from app.users import find_user_by_email, register_user_task
+from app.users import (
+    assign_available_account,
+    find_user_by_email,
+    register_new_user,
+    register_user_task,
+)
 from tests.conftest import ADMIN_EMAIL, STUDENT_EMAIL, login, post
 
 
@@ -60,11 +65,36 @@ def test_create_admins_creates_prints_and_sends(db, no_email):
 
 
 def test_create_admins_keeps_existing_accounts(db, admin, no_email):
+    admin.pin = "123456789012"
+    db.commit()
     result = CliRunner().invoke(cli, ["create-admins", "--no-mail"])
     assert result.exit_code == 0, result.output
     assert f"{ADMIN_EMAIL} (exists, user_id {admin.itid})" in result.output
     assert db.query(Users).filter(Users.email == ADMIN_EMAIL).count() == 1
     assert no_email == []
+
+
+def test_admins_get_a_long_pin(db, no_email):
+    CliRunner().invoke(cli, ["create-admins", "--no-mail"])
+    admin = find_user_by_email(db, ADMIN_EMAIL)
+    assert len(admin.pin) == 12 and admin.pin.isdigit()
+    student = register_new_user(db, "sam.student@uni.example")
+    assert len(student.pin) == 4
+
+
+def test_create_admins_replaces_a_short_pin(db, admin, no_email):
+    old_hash = admin.pin_hash
+    result = CliRunner().invoke(cli, ["create-admins", "--no-mail"])
+    assert "new long PIN" in result.output
+    db.refresh(admin)
+    assert len(admin.pin) == 12 and admin.pin_hash != old_hash
+    assert f"PIN:        {admin.pin}" in result.output
+
+
+def test_a_prepared_account_for_an_admin_gets_a_long_pin(db, settings):
+    register_new_user(db, "tmp.prepared@localhost.lc", is_assigned=False)
+    admin = assign_available_account(db, ADMIN_EMAIL)
+    assert len(admin.pin) == 12
 
 
 def test_create_admins_needs_system_admins(db, use_settings):

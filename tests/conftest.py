@@ -35,6 +35,14 @@ BASE_ENV = {
     "ALLOWED_FQDN_FOR_EMAILS": "uni.example",
     "METABASE_TRY_SLEEP_SEC": "0",
 }
+# production refuses short keys and the default passwords (Settings._own_secrets_in_production)
+PRODUCTION_ENV = {
+    "TARGET_SERVER": "production",
+    "SECRET_KEY": "test-secret-key-for-production-0123456789",
+    "POSTGRESQL_ADMIN_PASSWORD": "test-pg-admin",
+    "POSTGRESQL_DEMO_PASSWORD": "test-pg-demo",
+    "POSTGRESQL_DEMO_USER_READONLY_PASSWORD": "test-pg-demo-ro",
+}
 
 
 def make_settings(tmp_path, **overrides) -> Settings:
@@ -44,6 +52,8 @@ def make_settings(tmp_path, **overrides) -> Settings:
     env["SUBMISSIONS_DIR"] = str(tmp_path / "submissions")
     env["DOWNLOADS_DIR"] = str(tmp_path / "downloads")
     env["STUDENT_PROJECTS_DIR"] = str(tmp_path / "student_projects")
+    if overrides.get("TARGET_SERVER") == "production":
+        env.update(PRODUCTION_ENV)
     env.update(overrides)
     return Settings.from_env(env)
 

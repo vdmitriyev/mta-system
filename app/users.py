@@ -3,9 +3,10 @@
 import logging
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import provisioning
@@ -25,13 +26,14 @@ from app.config import (
     WORDPRESS_USER_PREFIX,
     get_settings,
 )
-from app.emails import email_content, send_email
+from app.emails import email_content, render_text, send_email
 from app.models import SERVICE_MODELS, LoginHistory, PostgreSQLService, Users
 from app.provisioning import email_to_tokens
 from app.security import generate_pin, make_hash, random_string
 from app.service_settings import SERVICES, creates_accounts
 from app.services import docker_ctl, postgresql
 from app.tasks import TaskError, set_about_user
+from app.timeutil import local_text, utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +65,23 @@ def pin_hash(pin: str) -> str:
     return make_hash(
         pin, get_settings().hash_key_links.get_secret_value(), auth_size=16
     )
+
+
+# digits of a new PIN; an admin account opens all data, so it gets a long one
+PIN_LENGTH = 4
+ADMIN_PIN_LENGTH = 12
+
+
+def new_pin(email: str) -> str:
+    admin = email.lower() in get_settings().system_admins
+    return generate_pin(ADMIN_PIN_LENGTH if admin else PIN_LENGTH)
+
+
+def set_new_pin(user: Users) -> None:
+    """New PIN for the user. The old PIN and the old login link stop working."""
+
+    user.pin = new_pin(user.email)
+    user.pin_hash = pin_hash(user.pin)
 
 
 def find_user_by_hash(db: Session, u_hash: str) -> Users | None:
@@ -246,20 +265,28 @@ def is_email_in_allowed_fqdn_list(email: str, allowed_email_fqdn: list) -> bool:
 
 
 def next_account_number(db: Session) -> int:
-    """Gets the number of the next account. Names and ports of the services contain it."""
+    """Gets the number of the next account. Names and ports of the services contain it.
 
+    The number is free only until a user row stores it: see register_new_user.
+    """
+
+    stored = db.query(func.max(Users.account_number)).scalar() or 0
     if creates_accounts(db, "postgresql"):
         number = postgresql.next_database_number()
         if number is not None:
-            return number
+            return max(number, stored + 1)
         # the user is registered anyway; the database can be created later
         logger.warning("PostgreSQL is not reachable: the app chooses the number")
-    numbers = [db.query(func.max(Users.itid)).scalar() or 0]
+    numbers = [stored, db.query(func.max(Users.itid)).scalar() or 0]
     for (name,) in db.query(PostgreSQLService.postgresql_db):
         suffix = (name or "").rsplit("_", 1)[-1]
         if suffix.isdigit():
             numbers.append(int(suffix))
     return max(numbers) + 1
+
+
+# Tries to store a new user with a free account number (parallel registrations)
+ACCOUNT_NUMBER_TRIES = 20
 
 
 def assign_available_account(db: Session, email: str) -> Users | None:
@@ -277,6 +304,8 @@ def assign_available_account(db: Session, email: str) -> Users | None:
     user.email = email
     user.is_user_assigned = True
     user.url_hash = email_hash(email)
+    if is_admin(user):
+        set_new_pin(user)
     db.commit()
     return user
 
@@ -285,23 +314,37 @@ def register_new_user(db: Session, email: str, is_assigned: bool = True) -> User
     """Creates a user and the accounts of the user in the services"""
 
     settings = get_settings()
-    number = next_account_number(db)
-    suffix = str(number).zfill(2)
-    postgresql_user = f"{POSTGRESQL_USER_PREFIX}_{suffix}"
     password = random_string()
-    pin = generate_pin()
+    pin = new_pin(email)
 
-    user = Users(
-        email=email,
-        internal_email=generate_internal_email(postgresql_user, settings.server_fqdn),
-        url_hash=email_hash(email),
-        pin=pin,
-        pin_hash=pin_hash(pin),
-        course_code=settings.course_security_code,
-        is_user_assigned=is_assigned,
-    )
-    db.add(user)
-    db.commit()
+    # the unique account_number reserves the number: a parallel registration that
+    # got the same number fails to store it and takes the next one
+    number = next_account_number(db)
+    for _ in range(ACCOUNT_NUMBER_TRIES):
+        suffix = str(number).zfill(2)
+        postgresql_user = f"{POSTGRESQL_USER_PREFIX}_{suffix}"
+        user = Users(
+            email=email,
+            internal_email=generate_internal_email(
+                postgresql_user, settings.server_fqdn
+            ),
+            account_number=number,
+            url_hash=email_hash(email),
+            pin=pin,
+            pin_hash=pin_hash(pin),
+            course_code=settings.course_security_code,
+            is_user_assigned=is_assigned,
+        )
+        db.add(user)
+        try:
+            db.commit()
+            break
+        except IntegrityError:
+            db.rollback()
+            logger.warning("Account number %s is taken, the next one is tried", number)
+            number = max(number + 1, next_account_number(db))
+    else:
+        raise TaskError("No free account number was found. Try again.")
 
     wordpress_port = number + WORDPRESS_PORT_OFFSET
     steps = [
@@ -407,6 +450,102 @@ def generate_accounts_task(db: Session, count: int) -> str:
         email = f"tmp.generated{index}_{uuid.uuid4().hex[:6]}@localhost.lc"
         register_new_user(db, email, is_assigned=False)
     return f"Prepared accounts: {count}"
+
+
+# Failed logins of one account, of all clients and workers together:
+# (time window, failed logins in it, wait text). The longest window comes first.
+ACCOUNT_LOGIN_LIMITS = (
+    (timedelta(hours=24), 30, "24 hours"),
+    (timedelta(minutes=15), 10, "15 minutes"),
+)
+
+
+def account_login_block(db: Session, user_id: int | None) -> str | None:
+    """How long the account is blocked after too many failed logins (None: not blocked).
+
+    Counts the failed logins in login_history after the last successful one, so a
+    new client address does not start a new count.
+    """
+
+    if user_id is None:
+        return None
+    now = utc_now()
+    last_success = (
+        db.query(func.max(LoginHistory.created_at))
+        .filter(LoginHistory.user_id == user_id, LoginHistory.result == "success")
+        .scalar()
+    )
+    for window, limit, wait in ACCOUNT_LOGIN_LIMITS:
+        since = max(now - window, last_success or now - window)
+        failed = (
+            db.query(func.count(LoginHistory.itid))
+            .filter(
+                LoginHistory.user_id == user_id,
+                LoginHistory.result == "failed",
+                LoginHistory.created_at > since,
+            )
+            .scalar()
+        )
+        if failed >= limit:
+            return wait
+    return None
+
+
+# E-mails about blocked logins to an admin account: at most one in this time
+LOGIN_ALERT_BLOCKED_PAUSE = timedelta(minutes=15)
+
+LOGIN_RESULTS = {
+    "success": "Logged in.",
+    "failed": "Refused: the PIN or the login link was wrong.",
+    "blocked": (
+        "Refused: the account is blocked after too many failed logins. "
+        "For the next 15 minutes, you get no e-mail about more blocked attempts."
+    ),
+}
+LOGIN_METHODS = {"form": "e-mail and PIN", "link": "login link"}
+
+
+def needs_login_alert(db: Session, user: Users | None, result: str) -> bool:
+    """True if the login attempt gets an e-mail to the admin: each attempt on an admin
+    account, but blocked ones at most once in LOGIN_ALERT_BLOCKED_PAUSE.
+
+    Call it before record_login stores the attempt."""
+
+    if not is_admin(user):
+        return False
+    if result != "blocked":
+        return True
+    recent_block = (
+        db.query(LoginHistory.itid)
+        .filter(
+            LoginHistory.user_id == user.itid,
+            LoginHistory.result == "blocked",
+            LoginHistory.created_at > utc_now() - LOGIN_ALERT_BLOCKED_PAUSE,
+        )
+        .first()
+    )
+    return recent_block is None
+
+
+def send_login_alert(email: str, method: str, result: str, client: str) -> None:
+    """E-mail to an admin about a login attempt on the admin's account"""
+
+    settings = get_settings()
+    content = render_text(
+        "login_alert",
+        email=email,
+        site=settings.base_url,
+        result=LOGIN_RESULTS.get(result, result),
+        method=LOGIN_METHODS.get(method, method),
+        time=local_text(utc_now(), "%d.%m.%Y %H:%M:%S"),
+        client=client,
+    )
+    subject = (
+        "Logged in to your admin account"
+        if result == "success"
+        else ("Refused login to your admin account")
+    )
+    send_email(email, subject, content, settings)
 
 
 def record_login(db: Session, user_id: int | None, method: str, result: str) -> None:

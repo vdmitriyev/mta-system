@@ -25,6 +25,9 @@ tasks:
     preconditions:
       - sh: test -f envs/pgadmin4-proxy.env
         msg: "envs/pgadmin4-proxy.env is missing (secret of nginx and pgAdmin 4). Run 'task app:init-env': it creates the file and keeps the others"
+      # the app checks its own settings; these files are read by PostgreSQL and pgAdmin 4
+      - sh: "! cat envs/postgresql-service.env envs/pgadmin4-service.env envs/pgadmin4-proxy.env 2>/dev/null | grep -qiE '^[^#]*=[[:space:]]*(change-me|<change-me>)'"
+        msg: "envs/postgresql-service.env, envs/pgadmin4-service.env or envs/pgadmin4-proxy.env still has a value of samples/ (change-me). Set your own values"
     cmds:
       - mkdir -p data submissions student_projects .logs/nginx .backups .htpasswd_nginx certbot/www certbot/conf
       - "{{.PROD_COMPOSE}} up -d --build"

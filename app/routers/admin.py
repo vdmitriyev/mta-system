@@ -184,8 +184,11 @@ def service_page(service: str, page: Page = Depends(), check: str | None = None)
 
 
 def account_number(user: Users) -> int:
-    """Number of the account (see next_account_number), read from the internal e-mail"""
+    """Number of the account (see next_account_number). Older accounts without it:
+    read from the internal e-mail"""
 
+    if user.account_number is not None:
+        return user.account_number
     try:
         return int(user.internal_email.split("@")[0].rsplit("_", 1)[-1])
     except ValueError:

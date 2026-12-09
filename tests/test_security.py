@@ -120,3 +120,15 @@ def test_captcha_font_falls_back_to_the_pillow_font(monkeypatch):
     monkeypatch.setattr("app.captcha.FONT_FILES", ("no-such-font.ttf",))
     assert load_font() is not None
     assert generate_captcha()[0]
+
+
+def test_attempt_limiter_removes_old_keys_when_it_grows(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr("app.security.time.monotonic", lambda: now[0])
+    monkeypatch.setattr(AttemptLimiter, "MAX_KEYS", 3)
+    limiter = AttemptLimiter(max_attempts=5, window_seconds=60)
+    for key in "abc":
+        limiter.add_failure(key)
+    now[0] += 61
+    limiter.add_failure("d")
+    assert set(limiter._attempts) == {"d"}

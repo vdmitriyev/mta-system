@@ -1,12 +1,21 @@
 import re
+from datetime import timedelta
 
 import pytest
 
-from app.models import BackgroundTask, Users
+from app.models import BackgroundTask, LoginHistory, Users
 from app.routers.public import SESSION_CAPTCHA_KEY, login_limiter, registration_error
 from app.security import make_hash
+from app.timeutil import utc_now
 from app.users import find_user_by_email
-from tests.conftest import COURSE_CODE, STUDENT_EMAIL, csrf_token, login, post
+from tests.conftest import (
+    ADMIN_EMAIL,
+    COURSE_CODE,
+    STUDENT_EMAIL,
+    csrf_token,
+    login,
+    post,
+)
 
 # ----- login -----
 
@@ -211,3 +220,86 @@ def test_unknown_registration_status(client, db):
     db.commit()
     assert client.get("/register/status/unknown").status_code == 404
     assert client.get(f"/register/status/{'b' * 32}").status_code == 404
+
+
+# ----- failed logins per account, login e-mails to the admins -----
+
+
+def fail_login(client, email=STUDENT_EMAIL):
+    return post(client, "/login", {"email": email, "pin": "0000"}, token_from="/login")
+
+
+def test_failed_logins_from_many_clients_block_the_account(client, student):
+    """A new client address (e.g. a forged X-Forwarded-For) does not start a new count"""
+
+    for _ in range(10):
+        login_limiter.reset()  # as if each try came from another address
+        assert fail_login(client).status_code == 401
+    login_limiter.reset()
+    response = post(
+        client, "/login", {"email": STUDENT_EMAIL, "pin": "1234"}, token_from="/login"
+    )
+    assert response.status_code == 429
+    assert "Wait 15 minutes" in response.text
+
+
+def test_a_successful_login_starts_the_count_again(client, student):
+    for _ in range(9):
+        login_limiter.reset()
+        fail_login(client)
+    login(client)
+    post(client, "/logout", {})
+    login_limiter.reset()
+    assert fail_login(client).status_code == 401
+
+
+def test_failed_logins_of_one_day_block_the_account(client, db, student):
+    db.add_all(
+        LoginHistory(
+            user_id=student.itid,
+            method="form",
+            result="failed",
+            created_at=utc_now() - timedelta(hours=2),
+        )
+        for _ in range(30)
+    )
+    db.commit()
+    response = post(
+        client, "/login", {"email": STUDENT_EMAIL, "pin": "1234"}, token_from="/login"
+    )
+    assert response.status_code == 429
+    assert "Wait 24 hours" in response.text
+
+
+def alerts(no_email):
+    return [mail for mail in no_email if "admin account" in mail["subject"]]
+
+
+def test_each_login_attempt_on_an_admin_account_sends_an_email(
+    client, admin, student, no_email
+):
+    fail_login(client, ADMIN_EMAIL)
+    login(client, email=ADMIN_EMAIL, pin="9999")
+    sent = alerts(no_email)
+    assert [mail["to"] for mail in sent] == [ADMIN_EMAIL, ADMIN_EMAIL]
+    assert sent[0]["subject"] == "Refused login to your admin account"
+    assert "the PIN or the login link was wrong" in sent[0]["content"]
+    assert "Way: e-mail and PIN" in sent[0]["content"]
+    assert sent[1]["subject"] == "Logged in to your admin account"
+    assert "Address of the computer: testclient" in sent[1]["content"]
+
+
+def test_logins_of_students_send_no_email(client, student, no_email):
+    fail_login(client)
+    login(client)
+    assert alerts(no_email) == []
+
+
+def test_blocked_logins_send_one_email_in_15_minutes(client, admin, no_email):
+    for _ in range(10):
+        fail_login(client, ADMIN_EMAIL)
+    for _ in range(3):
+        assert fail_login(client, ADMIN_EMAIL).status_code == 429
+    results = [mail["content"] for mail in alerts(no_email)]
+    assert len(results) == 11
+    assert sum("is blocked" in text for text in results) == 1

@@ -20,6 +20,8 @@ class Users(Base):
     itid = Column(Integer, primary_key=True)
     email = Column(String(100), nullable=False)
     internal_email = Column(String(100), nullable=False)
+    # in the names and ports of the services; unique, so two registrations never share it
+    account_number = Column(Integer, unique=True, index=True)
     url_hash = Column(String(100), nullable=False, index=True)
     pin = Column(String(50), nullable=False)
     pin_hash = Column(String(100), nullable=False)

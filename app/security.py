@@ -73,11 +73,18 @@ class AttemptLimiter:
     Kept in memory: each worker process counts on its own.
     """
 
+    # above this number of keys, add_failure removes the keys without recent failures
+    MAX_KEYS = 10_000
+
     def __init__(self, max_attempts: int = 10, window_seconds: int = 900):
         self.max_attempts = max_attempts
         self.window_seconds = window_seconds
         self._attempts = defaultdict(list)
         self._lock = Lock()
+
+    def _forget_old_keys(self) -> None:
+        for key in list(self._attempts):
+            self._recent(key)
 
     def _recent(self, key: str) -> list:
         limit = time.monotonic() - self.window_seconds
@@ -94,6 +101,8 @@ class AttemptLimiter:
 
     def add_failure(self, key: str) -> None:
         with self._lock:
+            if len(self._attempts) >= self.MAX_KEYS:
+                self._forget_old_keys()
             self._recent(key)
             self._attempts[key].append(time.monotonic())
 

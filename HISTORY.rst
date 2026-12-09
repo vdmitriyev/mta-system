@@ -2,6 +2,16 @@
 History
 =======
 
+2.9.0 (2026-12-09)
+-------------------
+
+* Login: failed logins are counted per account, from all addresses together (10 in 15 minutes, 30 in 24 hours). nginx passes only the real client address and limits ``/login`` and ``/register``: run ``task prod:nginx-recreate``.
+* Each login attempt to an admin account sends an e-mail to this admin.
+* Admins get a PIN of 12 digits. ``task prod:create-admins`` gives existing admins with a shorter PIN a new one.
+* Production does not start with the sample secrets (``change-me-…``), a ``SECRET_KEY`` shorter than 32 characters, the PostgreSQL password ``postgres`` or the course code ``CODE``. **Check** ``envs/.env`` **before the update.**
+* ``task app:init-env`` writes random secrets into new env files.
+* Registration: the new unique column ``users.account_number`` stops two registrations from getting the same number.
+
 2.8.5 (2026-12-08)
 -------------------
 

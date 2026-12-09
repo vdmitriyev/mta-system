@@ -7,7 +7,7 @@ import sys
 import pytest
 
 from app.config import BASE_DIR
-from tests.conftest import BASE_ENV
+from tests.conftest import BASE_ENV, PRODUCTION_ENV
 
 
 @pytest.fixture
@@ -47,7 +47,7 @@ def test_run_module_creates_the_app(run_python):
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip().endswith("mta-system /docs")
 
-    result = run_python("-c", code, TARGET_SERVER="production")
+    result = run_python("-c", code, **PRODUCTION_ENV)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip().endswith("mta-system None")
 

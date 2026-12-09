@@ -304,3 +304,61 @@ def test_login_link_is_logged_in_development_only(db, student, caplog, tmp_path)
     with caplog.at_level("INFO"):
         users.send_access_email(student)
     assert "Login link" not in caplog.text
+
+
+def test_a_taken_account_number_is_not_used_twice(db, settings, monkeypatch):
+    """A parallel registration that got the same number takes the next free one"""
+
+    first = register_new_user(db, "first.user@uni.example")
+    monkeypatch.setattr(
+        "app.users.next_account_number", lambda db: first.account_number
+    )
+    second = register_new_user(db, "second.user@uni.example")
+    assert second.account_number == first.account_number + 1
+    assert second.internal_email.startswith(
+        f"bicourse_user_{str(second.account_number).zfill(2)}@"
+    )
+    assert db.query(Users).count() == 2
+
+
+def test_next_account_number_continues_after_the_stored_numbers(db, monkeypatch):
+    switch_on(db, "postgresql")
+    monkeypatch.setattr("app.users.postgresql.next_database_number", lambda: 3)
+    user = add_user(db)
+    user.account_number = 8
+    db.commit()
+    assert next_account_number(db) == 9
+
+
+def test_migration_copies_the_account_number(settings):
+    from alembic import command
+    from sqlalchemy import text
+
+    from app.cli.database import alembic_config
+    from app.database import get_engine, init_engine
+
+    init_engine(settings.database_url)
+    config = alembic_config()
+    command.upgrade(config, "a3d9e5c7b1f2")
+    with get_engine().begin() as connection:
+        for itid, internal_email in [
+            (1, "bicourse_user_07@x.org"),
+            (2, "custom@x.org"),
+            (3, "bicourse_user_07@x.org"),
+            (4, "bicourse_user_12@x.org"),
+        ]:
+            connection.execute(
+                text(
+                    "INSERT INTO users (itid, email, internal_email, url_hash, pin, "
+                    "pin_hash, active, is_user_assigned, deleted) VALUES "
+                    "(:itid, :email, :internal, 'h', '1', 'p', 1, 1, 0)"
+                ),
+                {"itid": itid, "email": f"u{itid}@x.org", "internal": internal_email},
+            )
+    command.upgrade(config, "head")
+    with get_engine().connect() as connection:
+        rows = connection.execute(
+            text("SELECT itid, account_number FROM users ORDER BY itid")
+        ).all()
+    assert [tuple(row) for row in rows] == [(1, 7), (2, None), (3, None), (4, 12)]
+    command.downgrade(config, "a3d9e5c7b1f2")

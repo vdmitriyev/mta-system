@@ -4,7 +4,7 @@ import pytest
 
 from app import config
 from app.config import ConfigError, Settings, get_settings, load_settings, set_settings
-from tests.conftest import BASE_ENV
+from tests.conftest import BASE_ENV, PRODUCTION_ENV
 
 
 def test_defaults_for_development():
@@ -18,7 +18,7 @@ def test_defaults_for_development():
 
 
 def test_defaults_for_production():
-    settings = Settings.from_env({**BASE_ENV, "TARGET_SERVER": "production"})
+    settings = Settings.from_env({**BASE_ENV, **PRODUCTION_ENV})
     assert settings.debug is False
     assert settings.production is True
     assert settings.enable_api_docs is False
@@ -26,7 +26,7 @@ def test_defaults_for_production():
 
 
 def test_api_docs_can_be_switched_on_in_production():
-    env = {**BASE_ENV, "TARGET_SERVER": "production", "ENABLE_API_DOCS": "true"}
+    env = {**BASE_ENV, **PRODUCTION_ENV, "ENABLE_API_DOCS": "true"}
     assert Settings.from_env(env).enable_api_docs is True
 
 
@@ -326,3 +326,62 @@ def test_missing_versions_file_is_named(tmp_path, clean_env, caplog):
 def test_wrong_container_prefix(value):
     with pytest.raises(ConfigError, match="CONTAINER_NAME_PREFIX"):
         Settings.from_env({**BASE_ENV, "CONTAINER_NAME_PREFIX": value})
+
+
+@pytest.mark.parametrize(
+    "key,value,message",
+    [
+        ("SECRET_KEY", "change-me-session-secret-0123456789", "SECRET_KEY still has"),
+        ("HASH_KEY_LINKS", "change-me-link-key", "HASH_KEY_LINKS still has"),
+        (
+            "POSTGRESQL_ADMIN_PASSWORD",
+            "change-me-postgres",
+            "POSTGRESQL_ADMIN_PASSWORD",
+        ),
+        ("POSTGRESQL_DEMO_PASSWORD", "postgres", "POSTGRESQL_DEMO_PASSWORD is the"),
+        ("SECRET_KEY", "short-secret", "SECRET_KEY needs at least 32"),
+        ("COURSE_SECURITY_CODE", "code", "COURSE_SECURITY_CODE is the sample code"),
+    ],
+)
+def test_production_refuses_sample_values(key, value, message):
+    with pytest.raises(ConfigError, match=message):
+        Settings.from_env({**BASE_ENV, **PRODUCTION_ENV, key: value})
+
+
+def test_development_accepts_sample_values():
+    env = {
+        **BASE_ENV,
+        "SECRET_KEY": "change-me-session-secret",
+        "COURSE_SECURITY_CODE": "CODE",
+    }
+    assert Settings.from_env(env).course_security_code == "CODE"
+
+
+def test_init_env_creates_the_env_files_with_random_secrets(tmp_path, monkeypatch):
+    import importlib.util
+    import shutil
+
+    path = config.BASE_DIR / "taskfiles" / "init_env.py"
+    spec = importlib.util.spec_from_file_location("init_env", path)
+    init_env = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(init_env)
+    shutil.copytree(config.BASE_DIR / "samples", tmp_path / "samples")
+    (tmp_path / "envs").mkdir()
+    (tmp_path / "envs" / ".env").write_text("POSTGRESQL_ADMIN_PASSWORD=own-pg-pw\n")
+    monkeypatch.setattr(init_env, "ROOT", tmp_path)
+
+    init_env.main(["envs/.env"])
+
+    def values(name):
+        return init_env.values_of(tmp_path / "envs" / name)
+
+    local, docker = values("webapp-dev-local.env"), values("webapp-dev-docker.env")
+    assert not any("change-me" in value for value in local.values())
+    assert (
+        len(local["SECRET_KEY"]) == 64 and local["SECRET_KEY"] != docker["SECRET_KEY"]
+    )
+    # the PostgreSQL password of the app and of the service: the one of envs/.env
+    assert local["POSTGRESQL_ADMIN_PASSWORD"] == "own-pg-pw"
+    assert values("postgresql-service.env")["POSTGRES_PASSWORD"] == "own-pg-pw"
+    assert "<CHANGE-ME>" not in (tmp_path / "envs" / "pgadmin4-proxy.env").read_text()
+    assert values(".env") == {"POSTGRESQL_ADMIN_PASSWORD": "own-pg-pw"}

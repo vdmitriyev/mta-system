@@ -15,9 +15,9 @@ task app:build-image   # builds mta-system:latest
 
 ## Production
 
-1. Copy the settings: `cp samples/webapp.env envs/.env`. Set `TARGET_SERVER=production` and your values.
+1. Create the settings: `python3 taskfiles/init_env.py envs/.env`. It copies `samples/webapp.env` with random secrets. Set `TARGET_SERVER=production`, `COURSE_SECURITY_CODE` and your values.
 2. Tell the tasks to use this file: `export ENV_FILE_NAME=envs/.env`. Put this line in `~/.profile` of the server user, so each shell has it.
-3. Create the other env files: `task app:init-env`. It keeps existing files.
+3. Create the other env files: `task app:init-env`. It keeps existing files. New files get random secrets; the PostgreSQL password is the same as `POSTGRESQL_ADMIN_PASSWORD` in `envs/.env`.
 4. Start: `task prod:up`. This starts the app, nginx, PostgreSQL and pgAdmin 4.
 5. Create the accounts of the admins: `task prod:create-admins`. See [Admin accounts](#admin-accounts).
 
@@ -25,7 +25,7 @@ Without `ENV_FILE_NAME`, all tasks use `envs/webapp-dev-local.env`, also the `pr
 
 Before you go live:
 
-1. Use new random values for `SECRET_KEY`, `HASH_KEY_LINKS`, `HASH_KEY_HIDDEN` and all passwords in `envs/`.
+1. Use random values for `SECRET_KEY`, `HASH_KEY_LINKS`, `HASH_KEY_HIDDEN` and all passwords in `envs/`. With `TARGET_SERVER=production`, the app does not start if a secret still has a value of `samples/` (`change-me-…`), if `SECRET_KEY` is shorter than 32 characters, if a PostgreSQL password is `postgres`, or if `COURSE_SECURITY_CODE` is `CODE`. `task prod:up` also checks `envs/postgresql-service.env`, `envs/pgadmin4-service.env` and `envs/pgadmin4-proxy.env`.
 2. Set `SERVER_FQDN`, `SYSTEM_ADMINS`, `ALLOWED_FQDN_FOR_EMAILS` and `MAIL_*`.
 3. Only nginx (`80`, `443`) and PostgreSQL (`5432`, or `POSTGRESQL_PUBLIC_PORT`) are open to all networks. Use a strong `POSTGRES_PASSWORD` in `envs/postgresql-service.env`. Open `5432` in the firewall only for the networks that need it.
 4. Back up `.backups/` (see [Backup of the database](#backup-of-the-database)) and `.htpasswd_nginx/`.
@@ -125,6 +125,7 @@ To update a server from pgAdmin 8.x (mta-system 2.4.2 or older):
 * It prints the user ID, the PIN and the login link of each admin on the screen. The log file gets only the e-mail, not the link.
 * It sends the login data by e-mail, if the mail server works. Without e-mail: `task prod:create-admins -- --no-mail`.
 * An existing account stays. The task prints its login data again.
+* Admins get a PIN of 12 digits (users: 4 digits). An existing admin with a shorter PIN gets a new one: the old PIN and login link stop working.
 
 ### Backup of the database
 
@@ -199,6 +200,16 @@ Changes on the admin page **Exercises** are stored in the database only. **Downl
 ### Login history
 
 The admin page **Logins** (in the menu after **Monitoring**) lists the newest 200 login attempts: time, user ID, method and result. A click on a user ID shows only the logins of this user. The e-mail is not stored, only the user ID. The ID is the same as on the page **Users**.
+
+Limits of failed logins:
+
+* Per account, from all computers together: after 10 failed logins in 15 minutes, or 30 in 24 hours, the account is blocked for this time. A successful login starts the count again. The app counts in the login history, so a new client address does not help.
+* Per computer and e-mail: 10 failed logins in 15 minutes.
+* nginx: at most 30 requests a minute per client address to `/login` and `/register`.
+
+### Login e-mails to the admins
+
+Each login attempt to an admin account (an e-mail in `SYSTEM_ADMINS`) sends an e-mail to this admin: successful, refused (wrong PIN or link) and blocked. The e-mail has the result, the way (e-mail and PIN, or login link), the time and the address of the computer. For blocked attempts, the admin gets at most one e-mail in 15 minutes.
 
 ### Delete a user
 

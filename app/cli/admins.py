@@ -6,11 +6,13 @@ from app.config import get_settings
 from app.database import session_scope
 from app.tasks import TaskError
 from app.users import (
+    ADMIN_PIN_LENGTH,
     access_url,
     assign_available_account,
     find_user_by_email,
     register_new_user,
     send_access_email,
+    set_new_pin,
 )
 
 
@@ -19,6 +21,7 @@ from app.users import (
 def create_admins(no_mail: bool):
     """Creates an account for each e-mail in SYSTEM_ADMINS, prints the login data
     and sends it by e-mail. Existing accounts stay: their login data is printed again.
+    An existing admin with a short PIN gets a new long one.
     """
 
     admins = get_settings().system_admins
@@ -39,6 +42,10 @@ def create_admins(no_mail: bool):
                     failed.append(email)
                     continue
                 state = "created"
+            elif len(user.pin) < ADMIN_PIN_LENGTH:
+                set_new_pin(user)
+                db.commit()
+                state = "exists, new long PIN; the old PIN and login link stop working"
             else:
                 state = "exists"
 

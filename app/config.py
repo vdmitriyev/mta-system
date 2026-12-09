@@ -27,6 +27,7 @@ from pydantic import (
     ValidationError,
     ValidationInfo,
     field_validator,
+    model_validator,
 )
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
@@ -94,6 +95,35 @@ ImageVersion = Annotated[str, Field(pattern=r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}
 # Lists in env files are separated by ";": "a@x.org; b@x.org"
 SemicolonList = Annotated[list[str], NoDecode]
 Port = Annotated[int, Field(ge=1, le=65535)]
+
+
+# Production refuses these: the values of samples/ and the defaults of the passwords
+SAMPLE_VALUE = re.compile(r"change-me", re.IGNORECASE)
+SAMPLE_COURSE_CODE = "CODE"
+DEFAULT_POSTGRESQL_PASSWORD = (
+    "postgres"  # nosec B105: the default that production refuses
+)
+MIN_SECRET_KEY_LENGTH = 32
+# secrets that must not keep a value of samples/ in production
+SAMPLE_CHECKED_SECRETS = (
+    "secret_key",
+    "hash_key_hidden",
+    "hash_key_links",
+    "postgresql_admin_password",
+    "postgresql_demo_password",
+    "postgresql_demo_user_readonly_password",
+    "mariadb_admin_password",
+    "mail_password",
+    "superset_password",
+    "sqlmate_api_key",
+    "surveylite_api_key",
+)
+# passwords of the PostgreSQL service (published on all interfaces in production)
+POSTGRESQL_PASSWORDS = (
+    "postgresql_admin_password",
+    "postgresql_demo_password",
+    "postgresql_demo_user_readonly_password",
+)
 
 
 class ConfigError(Exception):
@@ -316,6 +346,35 @@ class Settings(BaseSettings):
     def _auth_dir_in_project(cls, value: str) -> str:
         return os.path.join(BASE_DIR, value)
 
+    @model_validator(mode="after")
+    def _own_secrets_in_production(self) -> "Settings":
+        """Production does not start with the values of samples/ or default passwords"""
+
+        if not self.production:
+            return self
+        problems = []
+        for name in SAMPLE_CHECKED_SECRETS:
+            value = _secret_text(getattr(self, name))
+            if value and SAMPLE_VALUE.search(value):
+                problems.append(f"{name.upper()} still has the value of samples/")
+        for name in POSTGRESQL_PASSWORDS:
+            if _secret_text(getattr(self, name)) == DEFAULT_POSTGRESQL_PASSWORD:
+                problems.append(f"{name.upper()} is the default password, set your own")
+        if len(_secret_text(self.secret_key)) < MIN_SECRET_KEY_LENGTH:
+            problems.append(
+                f"SECRET_KEY needs at least {MIN_SECRET_KEY_LENGTH} characters"
+            )
+        if self.course_security_code.strip().upper() == SAMPLE_COURSE_CODE:
+            problems.append("COURSE_SECURITY_CODE is the sample code, set your own")
+        if problems:
+            raise ValueError(
+                "TARGET_SERVER=production needs your own values. "
+                + "; ".join(problems)
+                + ". Make random values with: "
+                'python -c "import secrets; print(secrets.token_hex(32))"'
+            )
+        return self
+
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> "Settings":
         """Settings from these values and versions.env only: no environment, no env file.
@@ -400,6 +459,15 @@ class Settings(BaseSettings):
 
 def _with_slash(url: str) -> str:
     return url if url.endswith("/") else url + "/"
+
+
+def _secret_text(value) -> str:
+    """The text of a SecretStr or SecretBytes (empty for None)"""
+
+    if value is None:
+        return ""
+    value = value.get_secret_value()
+    return value.decode("utf-8", "replace") if isinstance(value, bytes) else value
 
 
 def _is_secret(annotation) -> bool:
