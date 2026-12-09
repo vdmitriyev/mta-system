@@ -11,7 +11,7 @@ from app.app import create_app
 from app.config import Settings, set_settings
 from app.database import Base, get_engine, session_scope
 from app.models import Exercises, PostgreSQLService, Users
-from app.routers.public import login_limiter
+from app.routers.public import login_limiter, registration_limiter
 from app.service_settings import set_creates_accounts
 from app.users import email_hash, pin_hash
 
@@ -86,6 +86,7 @@ def app(settings):
     app = create_app(settings)
     Base.metadata.create_all(get_engine())
     login_limiter.reset()
+    registration_limiter.reset()
     return app
 
 

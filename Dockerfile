@@ -31,17 +31,25 @@ COPY migrations migrations
 COPY app app
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
+# The app runs as the user mtas, not as root. It reaches Docker through the socket
+# proxy of compose.prod.yaml (DOCKER_HOST), not through /var/run/docker.sock.
+# The folders on volumes must belong to this user: task prod:up does it.
+ARG MTAS_UID=10001
+
 # Files can come from Windows: convert line endings of the entrypoint
 RUN dos2unix /usr/local/bin/docker-entrypoint.sh \
     && chmod +x /usr/local/bin/docker-entrypoint.sh \
-    && mkdir -p .logs data submissions student_projects
+    && groupadd --gid $MTAS_UID mtas \
+    && useradd --uid $MTAS_UID --gid mtas --create-home --shell /usr/sbin/nologin mtas \
+    && mkdir -p .logs data submissions student_projects .backups .htpasswd_nginx \
+    && chown mtas:mtas .logs data submissions student_projects .backups .htpasswd_nginx
 
 # The SQLite database (MTAS_DB_PATH, default data/mta-system.db), the submitted files
 # (SUBMISSIONS_DIR), the task PDFs of the projects (STUDENT_PROJECTS_DIR) and the logs
 # belong on volumes
 VOLUME ["/mta-system/data", "/mta-system/submissions", "/mta-system/student_projects", "/mta-system/.logs"]
 
-# Runs as root: the app starts and stops the service containers through /var/run/docker.sock
+USER mtas
 EXPOSE 5151
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5151/api/health', timeout=5)"

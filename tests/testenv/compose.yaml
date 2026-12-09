@@ -25,6 +25,8 @@ services:
       HASH_KEY_HIDDEN: testenv-hash-key-hidden
       HASH_KEY_LINKS: testenv-hash-key-links
       COURSE_SECURITY_CODE: TESTENV
+      # tests/testenv/e2e.py registers e2e.check…@example.org
+      ALLOWED_FQDN_FOR_EMAILS: example.org
       POSTGRESQL_DEMO_PASSWORD: testenv-demo
       POSTGRESQL_DEMO_USER_READONLY_PASSWORD: testenv-demo-ro
       POSTGRESQL_DB_HOST: database
@@ -39,6 +41,8 @@ services:
       DOCKER_NETWORK_NAME: mtas-testenv_mtas-network
       CONTAINER_NAME_PREFIX: mtas-testenv-
       CONTAINER_PUBLISH_PORTS: "false"
+      # Docker API through the proxy, as in production
+      DOCKER_HOST: tcp://docker-socket-proxy:2375
       METABASE_TRY_COUNT: "20"
       METABASE_TRY_SLEEP_SEC: "15"
       # for tests/testenv/services_check.py
@@ -57,7 +61,6 @@ services:
       - submissions:/mta-system/submissions # files that the users submit
       - student-projects:/mta-system/student_projects # task PDFs of the projects
       - htpasswd:/mta-system/.htpasswd_nginx # logins for nginx (basic auth), as in production
-      - /var/run/docker.sock:/var/run/docker.sock # starts the containers of the users
       - ${MTAS_HOST_DIR:-.}/.logs/testenv:/mta-system/.logs
       - ${MTAS_HOST_DIR:-.}/setup:/mta-system/setup:ro
     ports:
@@ -73,10 +76,31 @@ services:
         condition: service_healthy
       mariadb:
         condition: service_healthy
+      docker-socket-proxy:
+        condition: service_started
     networks:
       mtas-network:
         # the name in the nginx configuration of production
         aliases: [webapp]
+      docker-api:
+
+  # as in compose.prod.yaml
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    environment:
+      CONTAINERS: 1
+      IMAGES: 1
+      NETWORKS: 1
+      EXEC: 1
+      DISTRIBUTION: 1
+      POST: 1
+      ALLOW_START: 1
+      ALLOW_STOP: 1
+      EVENTS: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker-api
 
   pgadmin4:
     image: dpage/pgadmin4:${PGADMIN4_VERSION:?set it in versions.env and use task}
@@ -116,7 +140,8 @@ services:
   # sqlmate and its database, as in provision/sqlmate/compose.yml
   sqlmate-service:
     build: ./temp/sqlmate # source of sqlmate, as in task services:build-sqlmate
-    image: sqlmate:${SQLMATE_VERSION:?set it in versions.env and use task}
+    # own name: the tag sqlmate:<version> belongs to the real deployment (pull_policy: never)
+    image: mtas-testenv-sqlmate:${SQLMATE_VERSION:?set it in versions.env and use task}
     command: gunicorn --config gunicorn.config.docker.prod.py run:app
     environment:
       FLASK_APP: run.py
@@ -168,7 +193,8 @@ services:
 
   surveylite-service:
     build: ./temp/surveylite # source of SurveyLite, as in task services:build-surveylite
-    image: surveylite:${SURVEYLITE_VERSION:?set it in versions.env and use task}
+    # own name: the tag surveylite:<version> belongs to the real deployment
+    image: mtas-testenv-surveylite:${SURVEYLITE_VERSION:?set it in versions.env and use task}
     environment:
       SURVEYLITE_BASE_URL: https://localhost
       SURVEYLITE_URL_PREFIX: /surveylite
@@ -221,6 +247,8 @@ services:
 
 networks:
   mtas-network:
+  docker-api:
+    internal: true
 
 volumes:
   app-data:

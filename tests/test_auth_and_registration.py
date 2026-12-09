@@ -4,7 +4,13 @@ from datetime import timedelta
 import pytest
 
 from app.models import BackgroundTask, LoginHistory, Users
-from app.routers.public import SESSION_CAPTCHA_KEY, login_limiter, registration_error
+from app.routers.public import (
+    CAPTCHA_ERROR,
+    SESSION_CAPTCHA_KEY,
+    login_limiter,
+    registration_error,
+    registration_limiter,
+)
 from app.security import make_hash
 from app.timeutil import utc_now
 from app.users import find_user_by_email
@@ -181,6 +187,21 @@ def test_captcha_is_valid_for_one_attempt(client, db, monkeypatch):
     response = client.post("/register", data={**data, "captcha": "1111"})
     assert response.status_code == 400
     assert "captcha" in response.text
+    assert db.query(Users).count() == 0
+
+
+def test_a_wrong_captcha_hides_whether_the_course_code_is_right(settings):
+    for code in ["WRONG", COURSE_CODE]:
+        error = registration_error("a.b@uni.example", code, "0000", None)
+        assert error == CAPTCHA_ERROR
+
+
+def test_too_many_wrong_registrations_are_blocked(client, db, captcha):
+    for _ in range(registration_limiter.max_attempts):
+        assert register(client, code="WRONG").status_code == 400
+    response = register(client)
+    assert response.status_code == 429
+    assert "Too many wrong course codes" in response.text
     assert db.query(Users).count() == 0
 
 

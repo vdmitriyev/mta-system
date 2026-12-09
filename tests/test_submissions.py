@@ -536,7 +536,6 @@ def test_admin_sets_and_removes_an_extension(admin_client, db, exercise):
 
 
 def test_admin_deletes_after_the_deadline(client, db, exercise, folder):
-    add_user(db)
     add_user(db, email=ADMIN_EMAIL, pin="9999", number=2)
     login(client)
     upload(client, [("report.pdf", PDF, "application/pdf")])

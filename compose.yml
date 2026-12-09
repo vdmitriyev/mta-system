@@ -6,6 +6,8 @@ services:
 
   webapp:
     build: .
+    # root in development: the project folder and the Docker socket are mounted
+    user: root
     command: uvicorn run:app --host 0.0.0.0 --port 5151 --reload --proxy-headers --forwarded-allow-ips "*"
     volumes:
       - ./:/mta-system

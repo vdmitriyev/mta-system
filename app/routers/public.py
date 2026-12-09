@@ -1,5 +1,6 @@
 """Pages for everybody: home, about, registration, login"""
 
+import hmac
 import logging
 
 from email_validator import EmailNotValidError, validate_email
@@ -31,6 +32,10 @@ REGISTRATION_KIND = "registration"
 logger = logging.getLogger(__name__)
 router = APIRouter(include_in_schema=False)
 login_limiter = AttemptLimiter(max_attempts=10, window_seconds=15 * 60)
+# wrong captchas and course codes per client address: the course code cannot be guessed
+registration_limiter = AttemptLimiter(max_attempts=10, window_seconds=15 * 60)
+CAPTCHA_ERROR = "The captcha is not correct. Enter the digits of the new picture."
+CODE_ERROR = "The course code is not correct. Ask your instructor for it."
 
 
 @router.get("/")
@@ -134,7 +139,9 @@ def about(page: Page = Depends()):
     return page.render("about.html", services=about_services())
 
 
-def _registration_form(page: Page, email: str = "", error: str = None):
+def _registration_form(
+    page: Page, email: str = "", error: str = None, status_code: int = None
+):
     """Shows the registration form with a new captcha"""
 
     captcha_txt, captcha_png = generate_captcha(add_noise=True)
@@ -143,7 +150,7 @@ def _registration_form(page: Page, email: str = "", error: str = None):
     )
     return page.render(
         "register.html",
-        status_code=400 if error else 200,
+        status_code=status_code or (400 if error else 200),
         captcha_image=captcha_png,
         email=email,
         error=error,
@@ -162,12 +169,15 @@ def registration_error(email: str, code: str, captcha: str, captcha_hash: str):
         return f"This e-mail address is not valid: {error}"
     if not is_email_in_allowed_fqdn_list(email, settings.allowed_fqdn_for_emails):
         return "Use the e-mail address of your organization."
-    if code.strip().upper() != settings.course_security_code.upper():
-        return "The course code is not correct. Ask your instructor for it."
+    # the captcha first: each try of a course code needs a new captcha
     if not verify_hash(
         captcha.strip(), captcha_hash, settings.hash_key_hidden.get_secret_value()
     ):
-        return "The captcha is not correct. Enter the digits of the new picture."
+        return CAPTCHA_ERROR
+    if not hmac.compare_digest(
+        code.strip().upper().encode(), settings.course_security_code.upper().encode()
+    ):
+        return CODE_ERROR
     return None
 
 
@@ -188,9 +198,20 @@ def register(
     # each captcha is valid for one attempt
     captcha_hash = page.request.session.pop(SESSION_CAPTCHA_KEY, None)
 
+    client = _client(page.request)
+    if registration_limiter.is_blocked(client):
+        logger.warning("Registration from %s was blocked: too many wrong tries", client)
+        return _registration_form(
+            page,
+            email=email,
+            error="Too many wrong course codes or captchas. Wait 15 minutes and try again.",
+            status_code=429,
+        )
     error = registration_error(email, code, captcha, captcha_hash)
     if error:
-        logger.warning("Registration of %s was rejected: %s", email, error)
+        if error in (CAPTCHA_ERROR, CODE_ERROR):
+            registration_limiter.add_failure(client)
+        logger.warning("Registration of %r was rejected: %s", email, error)
         return _registration_form(page, email=email, error=error)
 
     logger.info("Registration started: %s", email)

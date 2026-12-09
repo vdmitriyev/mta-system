@@ -2,6 +2,10 @@ version: '3'
 
 vars:
   PROD_COMPOSE: docker compose -f compose.prod.yaml -f compose.services.yml
+  # user of the app in its container (Dockerfile, MTAS_UID)
+  MTAS_UID: 10001
+  # folders of the app on the host, mounted into its container
+  APP_DIRS: data submissions student_projects .logs .backups .htpasswd_nginx
   # SERVER_FQDN from the env file of the app (ENV_FILE_NAME)
   SERVER_FQDN:
     sh: |
@@ -29,7 +33,8 @@ tasks:
       - sh: "! cat envs/postgresql-service.env envs/pgadmin4-service.env envs/pgadmin4-proxy.env 2>/dev/null | grep -qiE '^[^#]*=[[:space:]]*(change-me|<change-me>)'"
         msg: "envs/postgresql-service.env, envs/pgadmin4-service.env or envs/pgadmin4-proxy.env still has a value of samples/ (change-me). Set your own values"
     cmds:
-      - mkdir -p data submissions student_projects .logs/nginx .backups .htpasswd_nginx certbot/www certbot/conf
+      - mkdir -p .logs/nginx certbot/www certbot/conf
+      - task: own-dirs
       - "{{.PROD_COMPOSE}} up -d --build"
 
   down:
@@ -72,10 +77,23 @@ tasks:
   app-recreate:
     desc: rebuilds and recreates only the app
     cmds:
-      - mkdir -p data submissions student_projects .logs .backups .htpasswd_nginx
-      - "{{.PROD_COMPOSE}} up -d --build --force-recreate --no-deps webapp"
+      - task: own-dirs
+      - "{{.PROD_COMPOSE}} up -d --build --force-recreate docker-socket-proxy webapp"
       # nginx looks up the address of the app only at start or reload
       - task: nginx-reload
+
+  own-dirs:
+    desc: builds the app image and gives the folders of the app to its user (not root)
+    cmds:
+      - mkdir -p {{.APP_DIRS}}
+      - "{{.PROD_COMPOSE}} build webapp"
+      # a short container as root changes the owner on the host, without sudo.
+      # .logs: only the files of the app, not the logs of nginx in .logs/nginx
+      - >-
+        {{.PROD_COMPOSE}} run --rm --no-deps --user root --entrypoint sh webapp -c
+        'chown -R {{.MTAS_UID}}:{{.MTAS_UID}} data submissions student_projects .backups .htpasswd_nginx
+        && chown {{.MTAS_UID}}:{{.MTAS_UID}} .logs
+        && find .logs -maxdepth 1 -type f -exec chown {{.MTAS_UID}}:{{.MTAS_UID}} {} +'
 
   migrate:
     desc: applies the migrations to the production database

@@ -10,6 +10,10 @@ services:
     network_mode: host
     networks: !reset null
     ports: !reset []
+    # the network of the host cannot reach the socket proxy by name: the socket, as root
+    user: root
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
     command: uvicorn run:app --host 127.0.0.1 --port ${MTAS_APP_PORT:-5354} --proxy-headers --forwarded-allow-ips "*"
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:${MTAS_APP_PORT:-5354}/api/health', timeout=5)\""]
@@ -21,6 +25,7 @@ services:
       # the WordPress containers are in the network of the project: MariaDB by name
       WORDPRESS_DB_HOST: mariadb
       CONTAINER_PUBLISH_PORTS: "true"
+      DOCKER_HOST: ""
       METABASE_BASE_URL: http://localhost
       MTAS_PGADMIN4_URL: http://127.0.0.1:35050
       # no nginx in this variant: the checks request sqlmate and SurveyLite directly

@@ -6,6 +6,7 @@
 # task surveylite:up). Start them after mta-system: they join its network.
 #
 # nginx and PostgreSQL publish ports to all interfaces. The app is reachable from nginx only.
+# The app runs as a user (not root) and reaches Docker through docker-socket-proxy.
 name: mta-system-prod
 
 services:
@@ -26,6 +27,8 @@ services:
       HTTPS_PORT: "${HTTPS_PORT:-443}"
       # network of this project: the app starts the service containers of the students in it
       DOCKER_NETWORK_NAME: mta-system-prod_mtas-network
+      # Docker API through the proxy (service docker-socket-proxy), not the socket
+      DOCKER_HOST: tcp://docker-socket-proxy:2375
     volumes:
       - ./data:/mta-system/data # SQLite database (MTAS_DB_PATH)
       - ./submissions:/mta-system/submissions # files that the users submit (SUBMISSIONS_DIR)
@@ -34,7 +37,6 @@ services:
       - ./.logs:/mta-system/.logs
       - ./setup:/mta-system/setup:ro # initial data (initial_exercises.csv)
       - ./.htpasswd_nginx:/mta-system/.htpasswd_nginx
-      - /var/run/docker.sock:/var/run/docker.sock # starts and stops the service containers
     expose:
       - "5151"
     healthcheck:
@@ -43,8 +45,40 @@ services:
       timeout: 10s
       start_period: 30s
       retries: 3
+    depends_on:
+      - docker-socket-proxy
     networks:
       - mtas-network
+      - docker-api
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Docker API for the app, only the parts it uses: containers (create, start, stop,
+  # rename, remove, logs, exec), images, networks and the registry check. No volumes,
+  # build, system, swarm or secrets. Only the app reaches it (network docker-api): the
+  # containers of the students are in mtas-network and cannot.
+  # An internal service of the app: its version is pinned here, not in versions.env.
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    container_name: mta-system-docker-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      IMAGES: 1
+      NETWORKS: 1
+      EXEC: 1
+      DISTRIBUTION: 1
+      POST: 1
+      ALLOW_START: 1
+      ALLOW_STOP: 1
+      EVENTS: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker-api
     logging:
       driver: json-file
       options:
@@ -132,3 +166,6 @@ services:
 
 networks:
   mtas-network:
+  # only the app and the Docker socket proxy
+  docker-api:
+    internal: true

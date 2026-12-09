@@ -2,6 +2,15 @@
 History
 =======
 
+2.9.1 (2026-12-09)
+-------------------
+
+* ``users.email`` is unique. The migration marks newer users with the e-mail of an older one as deleted.
+* Registration: the captcha is checked before the course code, and 10 wrong tries in 15 minutes block the address.
+* OpenRefine: a container that does not start no longer gets a login, and the account stays "not created".
+* The app runs as the user ``mtas`` (not root) and reaches Docker through a socket proxy that only the app can reach. **Run** ``task prod:up``: it gives the folders of the app to this user.
+* Test copy: own image names for sqlmate and SurveyLite, so it no longer replaces the images of production.
+
 2.9.0 (2026-12-09)
 -------------------
 

@@ -88,6 +88,9 @@ tasks:
     cmds:
       - echo "Project folder for docker -> {{.MTAS_HOST_DIR}}, network variant -> {{.TESTENV_VARIANT}}"
       - mkdir -p .logs/testenv
+      # the app runs as the user mtas (uid 10001): its log folder must belong to it
+      - '{{.TESTENV_COMPOSE}} build app'
+      - '{{.TESTENV_COMPOSE}} run --rm --no-deps --user root --entrypoint chown app -R 10001:10001 /mta-system/.logs'
       - '{{.TESTENV_COMPOSE}} up -d --build --wait {{.TESTENV_SERVICES}}'
 
   init:
@@ -145,4 +148,7 @@ tasks:
       # first the containers that the app started for the users: they use the network of the project
       - '{{.DOCKER}} ps -aq --filter "name=^{{.TESTENV_CONTAINER_PREFIX}}" | xargs -r {{.DOCKER}} rm -f'
       - '{{.TESTENV_COMPOSE}} down -v --rmi local'
+      # images with an own name: --rmi local keeps them. By name, not by ID: an image of the
+      # same build can also carry the tag of the real deployment (sqlmate:<version>)
+      - '{{.DOCKER}} rmi mtas-testenv-nginx:latest mtas-testenv-sqlmate:$SQLMATE_VERSION mtas-testenv-surveylite:$SURVEYLITE_VERSION 2>/dev/null || true'
       - '{{.DOCKER}} volume ls -q --filter "name=^{{.TESTENV_CONTAINER_PREFIX}}" | xargs -r {{.DOCKER}} volume rm'

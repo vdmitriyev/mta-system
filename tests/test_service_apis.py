@@ -76,6 +76,21 @@ def test_openrefine_stops_without_docker(settings, no_docker):
     assert openrefine_api.create_docker_container(None) is False
 
 
+def test_openrefine_is_not_created_if_the_container_does_not_start(settings, docker):
+    docker.containers.fail_start = True
+    user = openrefine_api.UserDataOpenRefine("common_user_01", "pw")
+    assert openrefine_api.create_user_and_docker_or(user, 4001) is False
+    assert not os.path.exists(basic_auth.port_auth_file(4001))
+
+
+def test_openrefine_uses_a_container_that_runs(settings, docker, monkeypatch):
+    docker.containers.add("openrefine-4001")
+    monkeypatch.setattr(openrefine_api, "create_docker_container", lambda port: False)
+    user = openrefine_api.UserDataOpenRefine("common_user_01", "pw")
+    assert openrefine_api.create_user_and_docker_or(user, 4001) is True
+    assert os.path.exists(basic_auth.port_auth_file(4001))
+
+
 def test_openrefine_stops_without_the_image(settings, docker):
     docker.images.missing.add(openrefine_api.image())
     user = openrefine_api.UserDataOpenRefine("common_user_01", "pw")

@@ -11,7 +11,8 @@ task app:build-image   # builds mta-system:latest
 * On start, the container applies the migrations and imports the exercises. Then it runs uvicorn on port `5151`.
 * `WEB_CONCURRENCY` sets the number of workers (default: 4).
 * Mount `/mta-system/data` (SQLite database) and `/mta-system/.logs` as volumes.
-* The app needs `/var/run/docker.sock` to start and stop the containers of the users.
+* The app runs as the user `mtas` (UID `10001`), not as root. The folders on volumes must belong to this user.
+* The app starts and stops the containers of the users through the Docker API. `compose.prod.yaml` gives it a socket proxy (`DOCKER_HOST=tcp://docker-socket-proxy:2375`) that allows only the parts the app uses: containers, images, networks and the registry check. Only the app reaches the proxy (network `docker-api`), not the containers of the users.
 
 ## Production
 
@@ -49,6 +50,7 @@ Before you go live:
 | `task prod:nginx-reload` | Checks the nginx configuration and reloads it. |
 | `task prod:nginx-recreate` | Builds nginx again and recreates only nginx. Use it after a change in `provision/nginx/nginx-docker.conf`: the file is part of the image. |
 | `task prod:app-recreate` | Builds the app again, recreates only the app and reloads nginx. |
+| `task prod:own-dirs` | Gives the folders of the app (`data`, `submissions`, `student_projects`, `.logs`, `.backups`, `.htpasswd_nginx`) to the user of the app. `task prod:up` and `task prod:app-recreate` run it. |
 
 After `task prod:app-recreate`, the app needs a few seconds to start. Until then, nginx answers with 502. You do not need `task prod:migrate`: the app applies the migrations on each start.
 

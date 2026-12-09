@@ -41,7 +41,12 @@ def create_user_and_docker_or(user_data: UserDataOpenRefine, docker_port: int) -
         logger.error("OpenRefine is not created: %s", image.text)
         return False
     if not create_docker_container(docker_port):
-        logger.warning("OpenRefine container was not created. Try to create the login.")
+        # e.g. "Create again" while the old container still runs: the login is enough
+        if not docker_ctl.is_running(
+            docker_ctl.container_name("openrefine", docker_port)
+        ):
+            return False
+        logger.warning("OpenRefine container was not created, but one runs: use it.")
     return basic_auth.set_basic_auth_user(
         user_data.userName, user_data.password, basic_auth.port_auth_file(docker_port)
     )

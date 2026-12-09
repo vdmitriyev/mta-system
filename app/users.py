@@ -67,6 +67,10 @@ def pin_hash(pin: str) -> str:
     )
 
 
+class EmailTaken(TaskError):
+    """Another registration stored this e-mail first (users.email is unique)"""
+
+
 # digits of a new PIN; an admin account opens all data, so it gets a long one
 PIN_LENGTH = 4
 ADMIN_PIN_LENGTH = 12
@@ -306,7 +310,11 @@ def assign_available_account(db: Session, email: str) -> Users | None:
     user.url_hash = email_hash(email)
     if is_admin(user):
         set_new_pin(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise EmailTaken(f"{email} is already registered")
     return user
 
 
@@ -341,6 +349,8 @@ def register_new_user(db: Session, email: str, is_assigned: bool = True) -> User
             break
         except IntegrityError:
             db.rollback()
+            if find_user_by_email(db, email) is not None:
+                raise EmailTaken(f"{email} is already registered")
             logger.warning("Account number %s is taken, the next one is tried", number)
             number = max(number + 1, next_account_number(db))
     else:
@@ -414,7 +424,12 @@ def register_user_task(db: Session, email: str) -> str:
     user = find_user_by_email(db, email)
     known = user is not None
     if not known:
-        user = assign_available_account(db, email) or register_new_user(db, email)
+        try:
+            user = assign_available_account(db, email) or register_new_user(db, email)
+        except EmailTaken:
+            # a registration at the same time (e.g. a double click) was faster
+            user = find_user_by_email(db, email)
+            known = True
     set_about_user(db, user.itid)
 
     not_ready = services_not_ready(db, user)

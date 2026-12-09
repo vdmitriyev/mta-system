@@ -18,7 +18,8 @@ class Users(Base):
     __tablename__ = "users"
 
     itid = Column(Integer, primary_key=True)
-    email = Column(String(100), nullable=False)
+    # unique: a deleted user gets a changed e-mail (users.deleted_email)
+    email = Column(String(100), nullable=False, unique=True, index=True)
     internal_email = Column(String(100), nullable=False)
     # in the names and ports of the services; unique, so two registrations never share it
     account_number = Column(Integer, unique=True, index=True)

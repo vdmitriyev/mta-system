@@ -362,3 +362,75 @@ def test_migration_copies_the_account_number(settings):
         ).all()
     assert [tuple(row) for row in rows] == [(1, 7), (2, None), (3, None), (4, 12)]
     command.downgrade(config, "a3d9e5c7b1f2")
+
+
+def test_the_email_is_unique(db, student):
+    from sqlalchemy.exc import IntegrityError
+
+    db.add(
+        Users(
+            email=student.email,
+            internal_email="x@y.org",
+            url_hash="h",
+            pin="1",
+            pin_hash="p",
+        )
+    )
+    with pytest.raises(IntegrityError):
+        db.commit()
+    db.rollback()
+
+
+def test_a_parallel_registration_of_the_same_email_sends_the_login_again(
+    db, settings, monkeypatch, no_email
+):
+    """The other registration stored the e-mail after find_user_by_email looked"""
+
+    first = register_new_user(db, "twice@uni.example")
+    found = iter([None, first, first])
+    monkeypatch.setattr("app.users.find_user_by_email", lambda db, email: next(found))
+
+    message = register_user_task(db, "twice@uni.example")
+    assert "already registered" in message
+    assert db.query(Users).count() == 1
+    assert no_email[-1]["to"] == "twice@uni.example"
+
+
+def test_a_prepared_account_is_not_given_to_a_known_email(db, settings, student):
+    register_new_user(db, "tmp.prepared@localhost.lc", is_assigned=False)
+    with pytest.raises(users.EmailTaken):
+        assign_available_account(db, student.email)
+    assert find_user_by_email(db, "tmp.prepared@localhost.lc") is not None
+
+
+def test_migration_marks_users_with_a_known_email_as_deleted(settings):
+    from alembic import command
+    from sqlalchemy import text
+
+    from app.cli.database import alembic_config
+    from app.database import get_engine, init_engine
+
+    init_engine(settings.database_url)
+    config = alembic_config()
+    command.upgrade(config, "b5e1f3a7c9d2")
+    with get_engine().begin() as connection:
+        for itid, email in [(1, "a@x.org"), (2, "b@x.org"), (3, "a@x.org")]:
+            connection.execute(
+                text(
+                    "INSERT INTO users (itid, email, internal_email, url_hash, pin, "
+                    "pin_hash, active, is_user_assigned, deleted) VALUES "
+                    "(:itid, :email, 'i', 'h', '1', 'p', 1, 1, 0)"
+                ),
+                {"itid": itid, "email": email},
+            )
+    command.upgrade(config, "head")
+    with get_engine().connect() as connection:
+        rows = connection.execute(
+            text("SELECT itid, email, deleted, active FROM users ORDER BY itid")
+        ).all()
+    assert [tuple(row) for row in rows] == [
+        (1, "a@x.org", 0, 1),
+        (2, "b@x.org", 0, 1),
+        (3, "duplicate-3-a@x.org", 1, 0),
+    ]
+    command.downgrade(config, "b5e1f3a7c9d2")
