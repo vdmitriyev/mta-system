@@ -2,6 +2,11 @@
 History
 =======
 
+2.9.2 (2026-12-10)
+-------------------
+
+* Notifications have their own page **Notifications**, opened with the new bell icon in the header. The bell shows the number of unread ones; the gear (page **Account**) has no notifications any more.
+
 2.9.1 (2026-12-09)
 -------------------
 

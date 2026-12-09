@@ -421,11 +421,7 @@ def import_dataset(
 
 @router.get("/account")
 def account_page(page: Page = Depends(), user: Users = Depends(require_user)):
-    shown = page.visibility.get("notifications")
-    return page.render(
-        "account.html",
-        notifications=notifications.for_user(page.db, user) if shown else None,
-    )
+    return page.render("account.html")
 
 
 def _notifications_on(page: Page) -> None:
@@ -433,8 +429,16 @@ def _notifications_on(page: Page) -> None:
         raise HTTPException(status_code=404)
 
 
+@router.get("/notifications")
+def notifications_page(page: Page = Depends(), user: Users = Depends(require_user)):
+    _notifications_on(page)
+    return page.render(
+        "notifications.html", notifications=notifications.for_user(page.db, user)
+    )
+
+
 @router.post(
-    "/account/notifications/{notification_id}/read",
+    "/notifications/{notification_id}/read",
     dependencies=[Depends(csrf_protect)],
 )
 def notification_read(
@@ -443,17 +447,17 @@ def notification_read(
     _notifications_on(page)
     if not notifications.mark_read(page.db, user, notification_id):
         raise HTTPException(status_code=404)
-    return redirect("/account#notifications")
+    return redirect(f"/notifications#notification-{notification_id}")
 
 
-@router.post("/account/notifications/read-all", dependencies=[Depends(csrf_protect)])
+@router.post("/notifications/read-all", dependencies=[Depends(csrf_protect)])
 def notifications_read_all(page: Page = Depends(), user: Users = Depends(require_user)):
     _notifications_on(page)
     count = notifications.mark_all_read(page.db, user)
     if count:
         text = "1 notification is" if count == 1 else f"{count} notifications are"
         flash(page.request, f"{text} marked as read.", "success")
-    return redirect("/account#notifications")
+    return redirect("/notifications")
 
 
 @router.get("/reviews")

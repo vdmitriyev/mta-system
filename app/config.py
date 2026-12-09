@@ -166,7 +166,7 @@ class Settings(BaseSettings):
         default_factory=lambda: list(DEFAULT_SERVICES_UI)
     )
     max_user_accounts_to_create: PositiveInt = 5
-    # automatic notifications for the users (page Account): which events
+    # automatic notifications for the users (page Notifications): which events
     notifications_auto: SemicolonList = Field(
         default_factory=lambda: list(NOTIFICATION_EVENTS)
     )

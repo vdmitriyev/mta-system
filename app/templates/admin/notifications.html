@@ -3,7 +3,7 @@
 {% block admin %}
 {% macro auto_badge(kind) %}{% if kind in auto_events %}<span class="badge success">on</span>{% else %}<span class="badge">off</span>{% endif %}{% endmacro %}
 <div class="notifications-admin">
-{{ ui.page_head("Notifications", "Messages for the users on the page Account. The number on the gear icon shows the unread ones. Automatic notifications wait for you: the users see them only after you show them.") }}
+{{ ui.page_head("Notifications", "Messages for the users on the page Notifications. The number on the bell icon shows the unread ones. Automatic notifications wait for you: the users see them only after you show them.") }}
 <div class="grid halves">
   <section class="card">
     <h2>New message</h2>
@@ -37,7 +37,7 @@
     </ul>
     <p class="small">Setting <code>NOTIFICATIONS_AUTO</code>.</p>
     <h3>E-mails</h3>
-    <p class="small">The app never sends e-mails by itself: only an admin sends a notification by e-mail, on its page (<strong>Edit</strong>). The users see this rule on the page Account too.</p>
+    <p class="small">The app never sends e-mails by itself: only an admin sends a notification by e-mail, on its page (<strong>Edit</strong>). The users see this rule on the page Notifications too.</p>
     <div class="row">
       <a class="btn primary" href="/mtas-admin/notifications/emails">{{ ui.icon("mail") }} E-mail history</a>
     </div>

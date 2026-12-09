@@ -430,7 +430,7 @@ class LoginHistory(Base):
 
 
 class Notification(Base):
-    """A message for the users on the page Account (app/notifications.py)"""
+    """A message for the users on the page Notifications (app/notifications.py)"""
 
     __tablename__ = "notifications"
 
@@ -454,7 +454,7 @@ class Notification(Base):
 
 
 class NotificationRead(Base):
-    """A user has read a notification: it no longer counts on the gear icon"""
+    """A user has read a notification: it no longer counts on the bell icon"""
 
     __tablename__ = "notification_reads"
     __table_args__ = (UniqueConstraint("notification_id", "user_id"),)

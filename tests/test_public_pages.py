@@ -210,8 +210,9 @@ def test_header_shows_a_gear_instead_of_the_email(student_client):
     # versioned address: browsers do not use an old icons.svg without the gear
     assert re.search(r'icons\.svg\?v=\w+#gear"', header)
     assert 'title="Log out sam.student@uni.example"' in header
-    # order: theme, gear, (admin), log out
-    assert header.index("data-theme-toggle") < header.index('href="/account"')
+    # order: theme, bell, gear, (admin), log out
+    assert header.index("data-theme-toggle") < header.index('href="/notifications"')
+    assert header.index('href="/notifications"') < header.index('href="/account"')
     assert header.index('href="/account"') < header.index('action="/logout"')
 
 
@@ -220,6 +221,7 @@ def test_header_order_for_admins(admin_client):
     header = text[text.index('<header class="site-header">') : text.index("</header>")]
     positions = [
         header.index("data-theme-toggle"),
+        header.index('href="/notifications"'),
         header.index('href="/account"'),
         header.index('href="/mtas-admin/"'),
         header.index('action="/logout"'),

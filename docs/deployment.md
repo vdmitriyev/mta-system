@@ -189,7 +189,7 @@ The admin page **Logs → Admin actions** lists the changes of the admins, newes
 
 ### Notifications
 
-The admin page **Notifications** shows messages on the page **Account** and sends them by e-mail (**E-mail history**). Automatic ones wait until an admin shows them; `NOTIFICATIONS_AUTO` chooses the events. E-mail texts: `app/templates/emails`.
+The admin page **Notifications** shows messages on the page **Notifications** of the users (bell icon, with the number of unread ones) and sends them by e-mail (**E-mail history**). Automatic ones wait until an admin shows them; `NOTIFICATIONS_AUTO` chooses the events. E-mail texts: `app/templates/emails`.
 
 ### Exercises as CSV
 

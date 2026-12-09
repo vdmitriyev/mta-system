@@ -1,5 +1,6 @@
-"""Notifications: page Account, gear icon, admin page, e-mails, automatic events"""
+"""Notifications: page Notifications, bell icon, admin page, e-mails, automatic events"""
 
+import re
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -98,21 +99,36 @@ def add_message(db, title="Exam on Friday", **values) -> Notification:
     return item
 
 
-def gear_count(text: str) -> str | None:
+def bell_count(text: str) -> str | None:
+    """The number on the bell icon (None: no number)"""
+
     header = text[: text.index("</header>")]
-    if 'class="nav-count"' not in header:
+    if 'href="/notifications"' not in header:
         return None
-    start = header.index('class="nav-count"')
-    return header[header.index(">", start) + 1 : header.index("</span>", start)]
+    bell = header[
+        header.index('href="/notifications"') : header.index(
+            "</a>", header.index('href="/notifications"')
+        )
+    ]
+    if 'class="nav-count"' not in bell:
+        return None
+    start = bell.index('class="nav-count"')
+    return bell[bell.index(">", start) + 1 : bell.index("</span>", start)]
 
 
-# ---- page Account and gear icon ----
+def gear_link(text: str) -> str:
+    header = text[: text.index("</header>")]
+    start = header.index('href="/account"')
+    return header[start : header.index("</a>", start)]
+
+
+# ---- page Notifications and bell icon ----
 
 
 def test_user_sees_a_message_and_marks_it_as_read(student_client, db):
     item = add_message(db, body="Room A1\nat 10:00")
-    text = student_client.get("/account").text
-    assert gear_count(text) == "1"
+    text = student_client.get("/notifications").text
+    assert bell_count(text) == "1"
     assert 'id="notifications"' in text and "Exam on Friday" in text
     assert "Room A1<br>\nat 10:00" in text
     assert "only when an admin sends it manually." in text
@@ -120,10 +136,10 @@ def test_user_sees_a_message_and_marks_it_as_read(student_client, db):
     assert '<span class="badge">Message</span>' not in text
     assert '<span class="badge success">new</span>' in text
 
-    response = post(student_client, f"/account/notifications/{item.itid}/read")
-    assert response.headers["location"] == "/account#notifications"
-    text = student_client.get("/account").text
-    assert gear_count(text) is None
+    response = post(student_client, f"/notifications/{item.itid}/read")
+    assert response.headers["location"] == f"/notifications#notification-{item.itid}"
+    text = student_client.get("/notifications").text
+    assert bell_count(text) is None
     # still listed, without "new"
     assert "Exam on Friday" in text
     assert '<span class="badge success">new</span>' not in text
@@ -133,23 +149,33 @@ def test_user_sees_a_message_and_marks_it_as_read(student_client, db):
 def test_mark_all_as_read(student_client, db, student):
     for number in range(3):
         add_message(db, title=f"Message {number}")
-    assert gear_count(student_client.get("/").text) == "3"
-    post(student_client, "/account/notifications/read-all")
-    text = student_client.get("/account").text
+    assert bell_count(student_client.get("/").text) == "3"
+    post(student_client, "/notifications/read-all")
+    text = student_client.get("/notifications").text
     assert "3 notifications are marked as read." in text
-    assert gear_count(text) is None
+    assert bell_count(text) is None
     assert notifications.unread_count(db, student) == 0
 
 
-def test_number_is_on_the_gear_icon(student_client, db):
+def test_number_is_on_the_bell_icon_not_on_the_gear(student_client, db):
     add_message(db)
-    header = student_client.get("/").text
-    gear = header.index('<span class="gear">')
-    assert (
-        gear
-        < header.index('class="nav-count"')
-        < header.index('class="nav-icon-label"')
-    )
+    text = student_client.get("/").text
+    assert bell_count(text) == "1"
+    assert re.search(r'icons\.svg\?v=\w+#bell"', text)
+    assert "nav-count" not in gear_link(text)
+    assert "notification" not in gear_link(text).lower()
+
+
+def test_account_page_has_no_notifications(student_client, db):
+    add_message(db)
+    text = student_client.get("/account").text
+    assert 'id="notifications"' not in text and "Exam on Friday" not in text
+
+
+def test_notifications_page_needs_a_login(client):
+    response = client.get("/notifications", follow_redirects=False)
+    assert response.status_code in (302, 303)
+    assert "/login" in response.headers["location"]
 
 
 def test_gear_shows_99_plus(student_client, db):
@@ -160,21 +186,21 @@ def test_gear_shows_99_plus(student_client, db):
         ]
     )
     db.commit()
-    assert gear_count(student_client.get("/").text) == "99+"
+    assert bell_count(student_client.get("/").text) == "99+"
 
 
 def test_notification_of_another_user_is_not_shown(student_client, db):
     other = add_user(db, email="other@uni.example", number=7)
     item = add_message(db, title="Only for the other user", user_id=other.itid)
-    assert "Only for the other user" not in student_client.get("/account").text
-    response = post(student_client, f"/account/notifications/{item.itid}/read")
+    assert "Only for the other user" not in student_client.get("/notifications").text
+    response = post(student_client, f"/notifications/{item.itid}/read")
     assert response.status_code == 404
 
 
 def test_hidden_notifications_are_not_shown(student_client, db):
     add_message(db, title="Hidden one", hidden=True)
-    text = student_client.get("/account").text
-    assert "Hidden one" not in text and gear_count(text) is None
+    text = student_client.get("/notifications").text
+    assert "Hidden one" not in text and bell_count(text) is None
 
 
 def test_new_users_start_without_notifications(db, student):
@@ -201,10 +227,10 @@ def test_new_users_start_without_notifications(db, student):
 def test_notifications_can_be_switched_off(student_client, db):
     item = add_message(db)
     change_ui_visibility_settings(db, "notifications", False)
-    text = student_client.get("/account").text
-    assert gear_count(text) is None and 'id="notifications"' not in text
-    assert post(student_client, "/account/notifications/read-all").status_code == 404
-    response = post(student_client, f"/account/notifications/{item.itid}/read")
+    assert 'href="/notifications"' not in student_client.get("/").text
+    assert student_client.get("/notifications").status_code == 404
+    assert post(student_client, "/notifications/read-all").status_code == 404
+    response = post(student_client, f"/notifications/{item.itid}/read")
     assert response.status_code == 404
 
 
@@ -223,7 +249,7 @@ def test_admin_adds_a_message_that_the_user_sees(
     assert response.headers["location"] == f"/mtas-admin/notifications/{item.itid}"
     assert (item.kind, item.created_by, item.user_id) == ("message", admin.itid, None)
     assert item.shown_at is not None and item.hidden is False
-    assert "New exercise" in student_browser.get("/account").text
+    assert "New exercise" in student_browser.get("/notifications").text
 
     page = admin_client.get("/mtas-admin/notifications").text
     assert "New exercise" in page and "All users" in page
@@ -235,9 +261,9 @@ def test_admin_hides_edits_and_deletes(admin_client, student_browser, db, studen
     item = add_message(db)
     notifications.mark_read(db, student, item.itid)
     post(admin_client, f"/mtas-admin/notifications/{item.itid}/hide")
-    assert "Exam on Friday" not in student_browser.get("/account").text
+    assert "Exam on Friday" not in student_browser.get("/notifications").text
     post(admin_client, f"/mtas-admin/notifications/{item.itid}/hide")
-    assert "Exam on Friday" in student_browser.get("/account").text
+    assert "Exam on Friday" in student_browser.get("/notifications").text
 
     post(
         admin_client,
@@ -278,7 +304,7 @@ def test_admin_edits_and_hides_in_the_list(admin_client, student_browser, db):
         admin_client, f"/mtas-admin/notifications/{item.itid}/hide", {"back": "list"}
     )
     assert response.headers["location"].startswith("/mtas-admin/notifications#")
-    assert "Exam on Monday" not in student_browser.get("/account").text
+    assert "Exam on Monday" not in student_browser.get("/notifications").text
 
 
 def test_admin_sees_how_many_users_read_it(admin_client, db, student, admin):
@@ -428,7 +454,7 @@ def test_automatic_notifications_wait_for_the_admin(admin_client, student_browse
     notifications.notify(db, "page", "New page: Downloads", event_key="a")
     notifications.notify(db, "page", "New page: Reviews", event_key="b")
     db.commit()
-    assert "New page" not in student_browser.get("/account").text
+    assert "New page" not in student_browser.get("/notifications").text
     page = admin_client.get("/mtas-admin/notifications").text
     assert "2 automatic notifications wait" in page
     # the admin menu shows the number too
@@ -436,11 +462,11 @@ def test_automatic_notifications_wait_for_the_admin(admin_client, student_browse
 
     item = db.query(Notification).filter_by(event_key="a").one()
     post(admin_client, f"/mtas-admin/notifications/{item.itid}/hide")
-    text = student_browser.get("/account").text
+    text = student_browser.get("/notifications").text
     assert "New page: Downloads" in text and "New page: Reviews" not in text
 
     post(admin_client, "/mtas-admin/notifications/show-waiting")
-    assert "New page: Reviews" in student_browser.get("/account").text
+    assert "New page: Reviews" in student_browser.get("/notifications").text
     assert (
         "automatic notifications wait"
         not in admin_client.get("/mtas-admin/notifications").text
@@ -539,9 +565,9 @@ def test_page_shown_tells_all_users(admin_client, student_browser, db):
     )
     row = db.query(Notification).one()
     assert (row.kind, row.title, row.user_id) == ("page", "New page: Downloads", None)
-    assert "New page: Downloads" not in student_browser.get("/account").text
+    assert "New page: Downloads" not in student_browser.get("/notifications").text
     post(admin_client, f"/mtas-admin/notifications/{row.itid}/hide")
-    assert "New page: Downloads" in student_browser.get("/account").text
+    assert "New page: Downloads" in student_browser.get("/notifications").text
 
 
 def test_projects_page_shown_tells_all_users(admin_client, db):
@@ -683,7 +709,7 @@ def test_markdown_in_the_notification_and_the_email(
         body="**Room A1**, see https://example.org/plan\n<script>x</script>"
         "\n[bad](javascript:alert(1))",
     )
-    text = student_client.get("/account").text
+    text = student_client.get("/notifications").text
     assert "<strong>Room A1</strong>" in text
     assert '<a href="https://example.org/plan" rel="noopener" target="_blank">' in text
     assert "<script>x</script>" not in text and "&lt;script&gt;" in text

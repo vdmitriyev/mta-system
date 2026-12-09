@@ -112,7 +112,7 @@ class Page:
 
     @cached_property
     def unread_notifications(self) -> int:
-        """Number on the gear icon (0: no number)"""
+        """Number on the bell icon (0: no number)"""
 
         from app.notifications import unread_count
 

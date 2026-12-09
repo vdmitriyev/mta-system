@@ -1,4 +1,4 @@
-"""Notifications for the users: shown on the page Account, counted on the gear icon.
+"""Notifications for the users: shown on the page Notifications, counted on the bell icon.
 
 Admins write messages (and can send them by e-mail: first a test to themselves, then
 to the users). The app adds automatic notifications for events (setting NOTIFICATIONS_AUTO):
@@ -111,8 +111,8 @@ def _forget_audiences(session: Session) -> None:
 def audiences_of(db: Session, user: Users) -> list[str]:
     """The groups of the user: services with an account, surveys.
 
-    One query, kept in the session until the next commit (the gear icon and the
-    page Account need it in the same request).
+    One query, kept in the session until the next commit (the bell icon and the
+    page Notifications need it in the same request).
     """
 
     cache = db.info.setdefault(AUDIENCE_CACHE, {})

@@ -934,7 +934,9 @@ textarea.input.compact {
   margin-top: 1.25rem;
 }
 
-.account-page .card {
+/* pages Account and Notifications: the same cards */
+.account-page .card,
+.notifications-page .card {
   padding: 1.5rem;
 }
 
@@ -1482,7 +1484,7 @@ progress {
   height: 1.25rem;
 }
 
-/* gear: link to the account page, same look as the theme button.
+/* icon links: bell (notifications) and gear (account), same look as the theme button.
    The label shows only in the mobile menu. */
 .nav-icon {
   display: inline-flex;
@@ -1501,13 +1503,13 @@ progress {
   display: none;
 }
 
-/* unread notifications: small number at the upper right of the gear icon */
-.gear {
+/* unread notifications: small number at the upper right of the bell icon */
+.nav-badge-host {
   position: relative;
   display: inline-flex;
 }
 
-.gear .nav-count {
+.nav-badge-host .nav-count {
   position: absolute;
   right: -0.55rem;
   top: -0.45rem;

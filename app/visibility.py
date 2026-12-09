@@ -88,7 +88,7 @@ VISIBILITY_ITEMS = [
         "notifications",
         MENU_CATEGORY,
         "Account",
-        "Notifications (page Account, number on the gear icon)",
+        "Notifications (page Notifications, number on the bell icon)",
     ),
 ]
 VISIBILITY_INFO = {item.ui_key: item for item in VISIBILITY_ITEMS}
