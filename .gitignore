@@ -40,6 +40,7 @@ envs/
 *.txt
 !src/data/*.txt
 !nginx/robots.txt
+!app/templates/emails/*.txt
 *.json
 !tests/conditions.json
 *.log

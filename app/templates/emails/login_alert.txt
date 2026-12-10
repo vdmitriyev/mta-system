@@ -1,0 +1,13 @@
+Hello,
+
+someone tried to log in to your admin account {{ email }} on {{ site }}
+
+Result: {{ result }}
+Way: {{ method }}
+Time: {{ time }}
+Address of the computer: {{ client }}
+
+Was this not you? Then someone else has your PIN or your login link, or tries to guess the PIN. Tell the other admins.
+
+Best regards,
+{{ signature }}

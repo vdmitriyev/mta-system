@@ -1,0 +1,7 @@
+{% extends "emails/base.txt" %}
+{% block content %}the task "{{ task.title }}" of the project "{{ project.title }}" was withdrawn from you.
+
+Reason: {{ assignment.withdraw_comment }}
+
+See the page Projects for your current state:
+{{ link }}{% endblock %}

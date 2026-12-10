@@ -1,0 +1,11 @@
+you have a task in the project "{{ project.title }}":
+
+**{task}**
+
+The task is attached to this e-mail as a PDF file ({file}). You also find it on the page Projects: {{ link }}
+{% if milestones %}
+Milestones of the project:
+{% for item in milestones %}
+- {% if item.due %}{{ item.due }}: {% endif %}{{ item.title }}{% endfor %}
+{% endif %}
+{% if submission_deadline %}Enter the link to your GitLab or GitHub repository on the page Projects until {{ submission_deadline }}.{% else %}Enter the link to your GitLab or GitHub repository on the page Projects.{% endif %}
