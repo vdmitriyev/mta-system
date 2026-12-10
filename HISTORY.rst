@@ -2,6 +2,11 @@
 History
 =======
 
+2.9.3 (2026-12-10)
+-------------------
+
+* E-mails: added the missing templates of the login alert and the project e-mails (``.gitignore`` ignored them).
+
 2.9.2 (2026-12-10)
 -------------------
 
